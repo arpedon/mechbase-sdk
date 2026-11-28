@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -37,14 +38,31 @@ internal val SDK_JSON: Json = Json {
 private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 private val OCTET_MEDIA = "application/octet-stream".toMediaType()
 
+/** Waits before a GET is tried again after a 502/503/504 (a deploy or proxy blip). */
+internal var GATEWAY_RETRY_DELAYS_MS: List<Long> = listOf(500, 1500)
+
 internal class Http(
     private val token: String,
     baseUrl: String,
-    private val ok: OkHttpClient = OkHttpClient(),
+    ok: OkHttpClient = OkHttpClient(),
     // Null: the JVM default zone, read per request so a device zone change is picked up.
     private val timeZone: String? = null,
 ) {
     private val baseUrl: String = baseUrl.trimEnd('/')
+
+    // Shares the caller's connection pool. Only a GET is safe to repeat: a write may have reached the server.
+    private val ok: OkHttpClient = ok.newBuilder().addInterceptor { chain ->
+        var resp = chain.proceed(chain.request())
+        if (chain.request().method == "GET") {
+            for (delay in GATEWAY_RETRY_DELAYS_MS) {
+                if (resp.code !in 502..504) break
+                resp.close()
+                Thread.sleep(delay)
+                resp = chain.proceed(chain.request())
+            }
+        }
+        resp
+    }.build()
 
     internal fun buildUrl(path: String, params: Map<String, Any?>?, stripEmpty: Boolean = true): okhttp3.HttpUrl {
         val builder = (baseUrl + path).toHttpUrl().newBuilder()
@@ -201,8 +219,14 @@ internal class Http(
         if (code in 200..299) return text
 
         val detail = runCatching {
-            val parsed = SDK_JSON.parseToJsonElement(text)
-            (parsed as? JsonObject)?.let { it["detail"] ?: it["error"] }?.jsonPrimitive?.content
+            when (val d = (SDK_JSON.parseToJsonElement(text) as? JsonObject)?.let { it["detail"] ?: it["error"] }) {
+                // The API's own request validation answers a list: [{"loc": ["body", "payload", "name"], "msg": "…"}].
+                is JsonArray -> d.joinToString("; ") { item ->
+                    val field = (item.jsonObject["loc"] as? JsonArray)?.lastOrNull()?.jsonPrimitive?.content?.let { "$it: " }.orEmpty()
+                    field + item.jsonObject.getValue("msg").jsonPrimitive.content
+                }
+                else -> d?.jsonPrimitive?.content
+            }
         }.getOrNull() ?: text
         val message = "$code $detail"
         throw when (code) {
@@ -211,7 +235,7 @@ internal class Http(
             409 -> ConflictException(message, code, text)
             413 -> PayloadTooLargeException(message, code, text)
             422 -> ValidationException(message, code, text)
-            else -> ServerException(message, code, text)
+            else -> ServerException(message, code, text, resp.header("Retry-After")?.toLongOrNull())
         }
     }
 }

@@ -45,6 +45,9 @@ class ConflictException(message: String, status: Int? = null, body: String? = nu
 class PayloadTooLargeException(message: String, status: Int? = null, body: String? = null) :
     MechbaseException(message, status, body)
 
-/** 5xx and other unexpected statuses. */
-class ServerException(message: String, status: Int? = null, body: String? = null) :
+/**
+ * 5xx and other unexpected statuses. On a 429, [retryAfterSeconds] is the server's wait when it
+ * sent one.
+ */
+class ServerException(message: String, status: Int? = null, body: String? = null, val retryAfterSeconds: Long? = null) :
     MechbaseException(message, status, body)

@@ -33,6 +33,7 @@ MECHBASE_INSTALLATION override the stored config and are never written to it
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import getpass
 import html
@@ -50,7 +51,7 @@ import httpx
 
 from . import Mechbase
 from ._http import HttpClient
-from .errors import MechbaseError, NotFoundError
+from .errors import ConflictError, MechbaseError, NotFoundError
 
 STATUS = {1: "good", 2: "elevated", 3: "minor", 4: "major"}
 # Headline values for `readings`; `reading show` prints everything.
@@ -76,6 +77,8 @@ def _load() -> dict:
         if os.environ.get(env):
             cfg[key] = os.environ[env]
     cfg.setdefault("url", Mechbase.DEFAULT_BASE_URL)
+    if cfg.get("installation") is not None and not str(cfg["installation"]).isdigit():
+        sys.exit(f"Error: the installation must be a number, not {cfg['installation']!r} (check MECHBASE_INSTALLATION).")
     return cfg
 
 
@@ -101,10 +104,15 @@ def _write_private(path: Path, data: bytes) -> None:
         fh.write(data)
 
 
+def _say_wait(status: int, seconds: float) -> None:
+    why = "Rate limited" if status == 429 else f"Server busy ({status})"
+    print(f"{why}, waiting {seconds:g} s…", file=sys.stderr)
+
+
 def _client(cfg: dict) -> Mechbase:
     if not cfg.get("token"):
         sys.exit("Not signed in. Run: mechbase login")
-    return Mechbase(token=cfg["token"], base_url=cfg["url"])
+    return Mechbase(token=cfg["token"], base_url=cfg["url"], on_wait=_say_wait)
 
 
 def _inst(args, cfg, client):
@@ -135,6 +143,11 @@ def _out(args, rows: list[dict], cols: list[str]) -> None:
         print("  ".join(str(r.get(c, "")).ljust(w) for c, w in zip(cols, widths)))
 
 
+def _done(args, obj: dict, text: str) -> None:
+    """A write's result: `obj` as JSON with --json, else the sentence."""
+    print(json.dumps(obj) if args.json else text)
+
+
 def peaks(freq: list[float], amp: list[float], *, top: int = 10, line_hz: float = 50.0) -> list[dict]:
     """Top local maxima, each tagged when it sits on a mains multiple (k × line_hz).
 
@@ -161,7 +174,7 @@ def peaks(freq: list[float], amp: list[float], *, top: int = 10, line_hz: float 
 
 
 def cmd_login(args, cfg):
-    email = args.email or input("Email: ")
+    email = args.email or _ask("Email: ")
     password = getpass.getpass("Password: ")
     url = args.url or cfg["url"]
     with HttpClient(token=None, base_url=url) as http:
@@ -177,7 +190,8 @@ def cmd_login(args, cfg):
     _save(**changes)  # save first: a slow or broken revoke below must not lose the new token
     _revoke(old)  # don't leave the replaced token live on the server
     me = Mechbase(token=body["token"], base_url=url).me()
-    print(f"Signed in as {me.user.email or me.user.username} on {url}")
+    who = me.user.email or me.user.username
+    print(json.dumps({"signed_in": who, "url": url}) if args.json else f"Signed in as {who} on {url}")
     _warn_env("MECHBASE_TOKEN")
 
 
@@ -194,13 +208,25 @@ def cmd_whoami(args, cfg):
 def cmd_use(args, cfg):
     _save(installation=args.installation_id)
     _warn_env("MECHBASE_INSTALLATION")
-    print(f"Using installation {args.installation_id}")
+    print(json.dumps({"installation": args.installation_id}) if args.json else f"Using installation {args.installation_id}")
+
+
+def _names(items, key: str) -> dict:
+    return {getattr(i, key): i.name for i in items}
 
 
 def cmd_assets(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
-    rows = [{"id": a.asset_id, "name": a.name, "status": STATUS.get(a.status, a.status)} for a in inst.assets.list(q=args.q, limit=args.limit)]
-    _out(args, rows, ["id", "name", "status"])
+    assets = inst.assets.list(q=args.q, zone_id=args.zone, limit=args.limit)
+    if args.json:  # the rows as before, plus the ids
+        return _print_json([{"id": a.asset_id, "name": a.name, "status": STATUS.get(a.status, a.status),
+                             "section_id": a.section_id, "zone_id": a.zone_id} for a in assets])
+    # ponytail: two list calls for the names; fine up to a few thousand zones
+    sections = _names(inst.sections.list(limit=10_000), "section_id") if assets else {}
+    zones = _names(inst.zones.list(limit=10_000), "zone_id") if assets else {}
+    rows = [{"id": a.asset_id, "name": a.name, "section": sections.get(a.section_id, a.section_id or ""),
+             "zone": zones.get(a.zone_id, a.zone_id or ""), "status": STATUS.get(a.status, a.status)} for a in assets]
+    _out(args, rows, ["id", "name", "section", "zone", "status"])
 
 
 def cmd_points(args, cfg):
@@ -254,10 +280,11 @@ def cmd_reading_delete(args, cfg):
     if not args.yes:
         m = inst.measurements.get(args.point, args.reading)
         print(_reading_row(m))
-        if input(f"Delete reading {args.reading} of point {args.point}? It cannot be undone. [y/N] ").lower() != "y":
+        if _ask(f"Delete reading {args.reading} of point {args.point}? It cannot be undone. [y/N] ").lower() != "y":
             sys.exit("Cancelled.")
     inst.measurements.delete(args.point, args.reading)
-    print(f"Deleted reading {args.reading} of point {args.point}.")
+    _done(args, {"deleted": True, "point": args.point, "reading": args.reading},
+          f"Deleted reading {args.reading} of point {args.point}.")
 
 
 def _revoke(stored: dict) -> None:
@@ -277,7 +304,7 @@ def _warn_env(var: str) -> None:
 def cmd_logout(args, cfg):
     _revoke(_stored())
     _save(token=None)
-    print("Signed out.")
+    print(json.dumps({"signed_out": True}) if args.json else "Signed out.")
     _warn_env("MECHBASE_TOKEN")
 
 
@@ -342,7 +369,7 @@ def cmd_export(args, cfg):
         time.sleep(2)
     if st["state"] != "done":
         sys.exit(f"Export {st['state']}: {st.get('error') or 'no file'}")
-    out.write_bytes(inst.exports.download(job["job_uuid"]))
+    inst.exports.download_to(job["job_uuid"], out)
     if args.json:
         print(json.dumps({**st, "path": str(out)}, indent=2, default=str))
         return
@@ -359,10 +386,10 @@ def cmd_photo_add(args, cfg):
 def cmd_photo_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     res = inst.assets if args.kind == "asset" else inst.measurement_points
-    if not args.yes and input(f"Delete photo {args.photo} of {args.kind} {args.id}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete photo {args.photo} of {args.kind} {args.id}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     res.delete_photo(args.id, args.photo)
-    print(f"Deleted photo {args.photo} of {args.kind} {args.id}.")
+    _done(args, {"deleted": True, args.kind: args.id, "photo": args.photo}, f"Deleted photo {args.photo} of {args.kind} {args.id}.")
 
 
 def cmd_comments(args, cfg):
@@ -390,10 +417,10 @@ def cmd_comment_add(args, cfg):
 
 def cmd_comment_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
-    if not args.yes and input(f"Delete comment #{args.comment} on asset {args.asset}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete comment #{args.comment} on asset {args.asset}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.comments.delete(args.asset, args.comment)
-    print(f"Deleted comment #{args.comment}.")
+    _done(args, {"deleted": True, "asset": args.asset, "comment": args.comment}, f"Deleted comment #{args.comment}.")
 
 
 def cmd_docs(args, cfg):
@@ -413,10 +440,10 @@ def cmd_doc_add(args, cfg):
 
 def cmd_doc_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
-    if not args.yes and input(f"Delete document {args.document} of asset {args.asset}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete document {args.document} of asset {args.asset}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.documents.delete(args.asset, args.document)
-    print(f"Deleted document {args.document}.")
+    _done(args, {"deleted": True, "asset": args.asset, "document": args.document}, f"Deleted document {args.document}.")
 
 
 def cmd_zone_guest(args, cfg):
@@ -530,7 +557,7 @@ def cmd_alarm_clear(args, cfg):
     if not own or own.get("source") == "iso_10816":  # the ISO default is inherited, not an override
         sys.exit(f"Point {args.point} has no threshold of its own.")
     inst.alarm_rules.delete(args.point, own["uuid"])
-    print(f"Point {args.point} is back on its default limits.")
+    _done(args, {"cleared": True, "point": args.point, "rule": own["uuid"]}, f"Point {args.point} is back on its default limits.")
 
 
 _JSON_SCALAR = re.compile(r'-?\d+(\.\d+)?|null|true|false|".*"')
@@ -546,6 +573,12 @@ def _fields(pairs: list[str]) -> dict:
             sys.exit(f"Expected key=value, got: {pair}")
         out[key] = json.loads(value) if _JSON_SCALAR.fullmatch(value) else value
     return out
+
+
+def _ask(prompt: str) -> str:
+    """input(), with the prompt on stderr: stdout stays clean for --json and pipes."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return input(prompt)
 
 
 def _matches(items: list[dict], ref: str, keys: tuple[str, ...]) -> list[dict]:
@@ -662,7 +695,7 @@ def cmd_tunnel_open(args, cfg):
         sys.exit(f"{t['name']} is an stcp tunnel: mechbase tunnel file {t['uuid'][:8]}")
     if not t["web_url"].startswith(("https://", "http://")):
         sys.exit(f"Refusing to open {t['web_url']!r}: not an http(s) URL.")
-    print(t["web_url"])
+    print(json.dumps({"opened": t["web_url"], "tunnel": t["uuid"]}) if args.json else t["web_url"])
     webbrowser.open(t["web_url"])
 
 
@@ -686,7 +719,8 @@ def cmd_tunnel_file(args, cfg):
     path = Path(args.output or f"{device}-{t['name']}.toml")
     body = client.tunnels.visitor_toml(t["uuid"])
     _write_private(path, body)  # it holds the frps token and the tunnel secret
-    print(f"Wrote {path}. Run: frpc -c {path}  then connect to 127.0.0.1:{t['local_port']}")
+    _done(args, {"path": str(path), "tunnel": t["uuid"], "local_port": t["local_port"]},
+          f"Wrote {path}. Run: frpc -c {path}  then connect to 127.0.0.1:{t['local_port']}")
 
 
 def cmd_sources(args, cfg):
@@ -718,10 +752,10 @@ def cmd_source_set(args, cfg):
 def cmd_source_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     s = _source(inst, args.point, args.source)
-    if not args.yes and input(f"Remove source {s['uuid']} from point {args.point}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Remove source {s['uuid']} from point {args.point}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.sources.delete(args.point, s["uuid"])
-    print(f"Removed source {s['uuid']}.")
+    _done(args, {"deleted": True, "point": args.point, "source": s["uuid"]}, f"Removed source {s['uuid']}.")
 
 
 # --- mobile-parity commands ---------------------------------------------------
@@ -776,7 +810,8 @@ def cmd_alerts(args, cfg):
 def cmd_activity(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     items = []
-    for e in inst.activity.iter(section_id=args.section, page_size=min(args.limit, 200)):
+    for e in inst.activity.iter(section_id=args.section, asset_id=args.asset, kind=args.kind,
+                                page_size=min(args.limit, 200)):
         items.append(e)
         if len(items) >= args.limit:
             break
@@ -921,7 +956,13 @@ def _route(inst, ref: str) -> dict:
     """A route by name or uuid (prefix)."""
     if re.fullmatch(r"[0-9a-fA-F-]{36}", ref):
         return {"uuid": ref, "name": ref}
-    return _pick([dataclasses.asdict(r) for r in inst.routes.list(limit=200)], ref, ("uuid", "name"), "route")
+    keys = ("uuid", "name")
+    routes = [dataclasses.asdict(r) for r in inst.routes.list(q=ref, limit=200)]  # the server's name search
+    if not any(r["name"].lower() == ref.lower() for r in routes):
+        # Not a whole name: a uuid prefix has no server search, and a name hit must not hide a second
+        # route whose uuid starts the same. ponytail: scans the first 1000 routes
+        routes = [dataclasses.asdict(r) for r in inst.routes.list(limit=1000)]
+    return _pick(routes, ref, keys, "route")
 
 
 def cmd_runs(args, cfg):
@@ -966,7 +1007,7 @@ def cmd_ncs(args, cfg):
 
 def cmd_nc_resolve(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
-    if not args.yes and input(f"Resolve non-conformity {args.response}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Resolve non-conformity {args.response}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     n = inst.non_conformities.resolve(args.response, comment=args.comment)
     print(json.dumps(n, indent=2) if args.json else f"Resolved {n['label']} ({n['route_name']}).")
@@ -1007,10 +1048,10 @@ def cmd_route_rename(args, cfg):
 def cmd_route_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     r = _route(inst, args.route)
-    if not args.yes and input(f"Delete route {r['name']} and all its runs? It cannot be undone. [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete route {r['name']} and all its runs? It cannot be undone. [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.routes.delete(r["uuid"])
-    print(f"Deleted route {r['name']}.")
+    _done(args, {"deleted": True, "route": r["uuid"]}, f"Deleted route {r['name']}.")
 
 
 def _check(inst, route_uuid: str, ref: str, items: list[dict] | None = None) -> dict:
@@ -1038,10 +1079,11 @@ def cmd_check_rm(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     route = _route(inst, args.route)["uuid"]
     c = _check(inst, route, args.check)
-    if not args.yes and input(f"Remove check #{c['check_id']} {c['label']}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Remove check #{c['check_id']} {c['label']}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.routes.delete_item(route, c["uuid"])
-    print(f"Removed check #{c['check_id']} {c['label']}.")
+    _done(args, {"deleted": True, "route": route, "check": c["check_id"], "uuid": c["uuid"]},
+          f"Removed check #{c['check_id']} {c['label']}.")
 
 
 def _stop(item: dict):
@@ -1181,6 +1223,136 @@ def cmd_me_set_units(args, cfg):
     print(json.dumps(me.unit_prefs) if args.json else "Units: " + ", ".join(f"{k} {v}" for k, v in me.unit_prefs.items()))
 
 
+# --- structure: sections, zones, assets, points ----------------------------------
+
+
+def cmd_sections(args, cfg):
+    secs = _inst(args, cfg, _client(cfg)).sections.list(q=args.q, limit=args.limit)
+    if args.json:
+        return _print_json([dataclasses.asdict(x) for x in secs])
+    _out(args, [{"id": x.section_id, "name": x.name} for x in secs], ["id", "name"])
+
+
+def cmd_zones(args, cfg):
+    inst = _inst(args, cfg, _client(cfg))
+    zones = inst.zones.list(q=args.q, section_id=args.section, limit=args.limit)
+    if args.json:
+        return _print_json([dataclasses.asdict(z) for z in zones])
+    sections = _names(inst.sections.list(limit=10_000), "section_id") if zones else {}
+    _out(args, [{"id": z.zone_id, "name": z.name, "section": sections.get(z.section_id, z.section_id or ""),
+                 "guest view": "on" if z.guest_view else ""} for z in zones], ["id", "name", "section", "guest view"])
+
+
+def _section_new(args, cfg):
+    x = _inst(args, cfg, _client(cfg)).sections.create(name=args.name)
+    _done(args, dataclasses.asdict(x), f"Created section {x.section_id} {x.name}.")
+
+
+def _section_rename(args, cfg):
+    x = _inst(args, cfg, _client(cfg)).sections.update(args.id, name=args.name)
+    _done(args, dataclasses.asdict(x), f"Renamed section {x.section_id} to {x.name}.")
+
+
+def _zone_new(args, cfg):
+    z = _inst(args, cfg, _client(cfg)).zones.create(name=args.name, section_id=args.section)
+    _done(args, dataclasses.asdict(z), f"Created zone {z.zone_id} {z.name} in section {z.section_id}.")
+
+
+def _zone_rename(args, cfg):
+    z = _inst(args, cfg, _client(cfg)).zones.update(args.id, name=args.name)
+    _done(args, dataclasses.asdict(z), f"Renamed zone {z.zone_id} to {z.name}.")
+
+
+def _asset_new(args, cfg):
+    a = _inst(args, cfg, _client(cfg)).assets.create(name=args.name, section_id=args.section, zone_id=args.zone,
+                                                     asset_type=args.type)
+    _done(args, dataclasses.asdict(a), f"Created asset {a.asset_id} {a.name}.")
+
+
+def _point_new(args, cfg):
+    p = _inst(args, cfg, _client(cfg)).measurement_points.create(asset_id=args.asset, name=args.name,
+                                                                 transducer_type=args.type)
+    _done(args, dataclasses.asdict(p), f"Created point {p.point_id} {p.name} ({p.transducer_type}) on asset {p.asset_id}.")
+
+
+def _point_rename(args, cfg):
+    p = _inst(args, cfg, _client(cfg)).measurement_points.update(args.id, name=args.name)
+    _done(args, dataclasses.asdict(p), f"Renamed point {p.point_id} to {p.name}.")
+
+
+# kind: (resource attribute, what --cascade deletes with it)
+_TREE = {"section": ("sections", "its zones, assets, points and readings"),
+         "zone": ("zones", "its assets, their points and readings"),
+         "asset": ("assets", "its points and their readings"),
+         "point": ("measurement_points", "its readings")}
+
+
+def _tree_delete(args, cfg):
+    kind = args.kind
+    res = getattr(_inst(args, cfg, _client(cfg)), _TREE[kind][0])
+    if not args.yes:
+        name = res.get(args.id).name
+        also = f" and {_TREE[kind][1]}" if args.cascade else ""
+        if _ask(f"Delete {kind} {args.id} {name}{also}? It cannot be undone. [y/N] ").lower() != "y":
+            sys.exit("Cancelled.")
+    try:
+        r = res.delete(args.id, cascade=args.cascade)
+    except ConflictError as e:
+        detail = e.body.get("detail") if isinstance(e.body, dict) else e
+        sys.exit(f"Not deleted: {detail}\nAdd --cascade to delete {_TREE[kind][1]} with it.")
+    _done(args, {"deleted": r.deleted, kind: args.id, "uuid": r.uuid, "cascade": args.cascade}, f"Deleted {kind} {args.id}.")
+
+
+def _id_or_none(value: str):
+    """An id, or "none" (clears the field)."""
+    if value.lower() == "none":
+        return "none"
+    try:
+        return int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a number or none, got {value!r}") from None
+
+
+def cmd_asset_show(args, cfg):
+    inst = _inst(args, cfg, _client(cfg))
+    a = inst.assets.get(args.id)
+    section = inst.sections.get(a.section_id).name if a.section_id else None
+    zone = inst.zones.get(a.zone_id).name if a.zone_id else None
+    fed = inst.assets.get(a.fed_from).name if a.fed_from else None
+    pts = inst.measurement_points.list(asset_id=a.asset_id, limit=10_000)
+    if args.json:
+        return _print_json({**dataclasses.asdict(a), "section_name": section, "zone_name": zone, "fed_from_name": fed,
+                            "points": [dataclasses.asdict(p) for p in pts]})
+    print(f"Asset {a.asset_id} · {a.name} · {STATUS.get(a.status, a.status).upper()}")
+    rows = [("section", f"{a.section_id} {section}" if section else ""), ("zone", f"{a.zone_id} {zone}" if zone else ""),
+            ("equipment", a.equipment_type), ("type", a.asset_type or ""),
+            ("fed from", f"{a.fed_from} {fed}" if fed else ""),
+            ("running", (a.running or "") + (f" (since {_when(a.running_since)})" if a.running_since else ""))]
+    for k, v in rows:
+        if v:
+            print(f"  {k:<10} {v}")
+    if pts:
+        print()
+        _out(args, [{"point": p.point_id, "name": p.name, "type": p.transducer_type, "unit": p.measurement_unit_code,
+                     "status": STATUS.get(p.status, p.status)} for p in pts], ["point", "name", "type", "unit", "status"])
+
+
+def cmd_asset_set(args, cfg):
+    change = {}
+    if args.name is not None:
+        change["name"] = args.name
+    if args.zone is not None:  # no zone: the server clears it on an empty zone_external_id
+        change.update({"zone_external_id": ""} if args.zone == "none" else {"zone_id": args.zone})
+    if args.fed_from is not None:
+        change["fed_from"] = None if args.fed_from == "none" else args.fed_from
+    if args.type is not None:
+        change["asset_type"] = None if args.type.lower() == "none" else args.type
+    if not change:
+        sys.exit("Nothing to change: give --name, --zone, --fed-from or --type.")
+    a = _inst(args, cfg, _client(cfg)).assets.update(args.id, **change)
+    _done(args, dataclasses.asdict(a), f"Updated asset {a.asset_id} {a.name}.")
+
+
 # --- wiring -----------------------------------------------------------------
 
 
@@ -1195,6 +1367,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("login", help="sign in and store a token")
     s.add_argument("--email")
     s.add_argument("--url", help=f"server (default {Mechbase.DEFAULT_BASE_URL})")
+    s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cmd_login)
 
     s = sub.add_parser("whoami", parents=[common], help="who you are and which installations you can see")
@@ -1202,12 +1375,43 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("use", help="set the default installation")
     s.add_argument("installation_id", type=int)
+    s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cmd_use)
 
     s = sub.add_parser("assets", parents=[common], help="list assets")
     s.add_argument("-q", default="", help="search")
+    s.add_argument("--zone", type=int, help="zone id")
     s.add_argument("-n", "--limit", type=int, default=100)
     s.set_defaults(fn=cmd_assets)
+    s = sub.add_parser("sections", parents=[common], help="list sections")
+    s.add_argument("-q", default="", help="search")
+    s.add_argument("-n", "--limit", type=int, default=200)
+    s.set_defaults(fn=cmd_sections)
+    s = sub.add_parser("zones", parents=[common], help="list zones")
+    s.add_argument("--section", type=int, help="section id")
+    s.add_argument("-q", default="", help="search")
+    s.add_argument("-n", "--limit", type=int, default=200)
+    s.set_defaults(fn=cmd_zones)
+
+    def tree_delete(parent, kind, extra):
+        d = parent.add_parser("delete", parents=[common], help=f"delete a {kind} (asks; -y skips)")
+        d.add_argument("id", type=int, help=f"{kind} id")
+        d.add_argument("--cascade", action="store_true", help=f"also delete {extra}")
+        d.add_argument("-y", "--yes", action="store_true", help="skip the confirmation")
+        d.set_defaults(fn=_tree_delete, kind=kind)
+
+    def rename(parent, kind, fn):
+        r = parent.add_parser("rename", parents=[common], help=f"rename a {kind}")
+        r.add_argument("id", type=int, help=f"{kind} id")
+        r.add_argument("name")
+        r.set_defaults(fn=fn)
+
+    section = sub.add_parser("section", help="create, rename or delete a section").add_subparsers(dest="action", required=True)
+    s = section.add_parser("new", parents=[common], help="create a section")
+    s.add_argument("name")
+    s.set_defaults(fn=_section_new)
+    rename(section, "section", _section_rename)
+    tree_delete(section, "section", _TREE["section"][1])
 
     s = sub.add_parser("points", parents=[common], help="list measurement points")
     s.add_argument("--asset", type=int)
@@ -1246,12 +1450,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_reading_delete)
 
     s = sub.add_parser("logout", help="revoke the stored token and forget it")
+    s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cmd_logout)
 
     point = sub.add_parser("point", help="one measurement point").add_subparsers(dest="action", required=True)
     s = point.add_parser("show", parents=[common], help="run state, staleness, limits, last 7 days")
     s.add_argument("point", type=int)
     s.set_defaults(fn=cmd_point_show)
+    s = point.add_parser("new", parents=[common], help="add a measurement point to an asset")
+    s.add_argument("asset", type=int, help="asset id")
+    s.add_argument("name")
+    s.add_argument("--type", choices=["VB", "US", "TM", "IR", "PS", "FL", "BL", "EI", "EV", "TC", "CT", "ST"],
+                   help="transducer type (server default VB)")
+    s.set_defaults(fn=_point_new)
+    rename(point, "point", _point_rename)
+    tree_delete(point, "point", _TREE["point"][1])
 
     s = sub.add_parser("findings", parents=[common], help="list findings (diagnosed faults)")
     s.add_argument("--status", choices=["open", "acknowledged", "closed"])
@@ -1341,6 +1554,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("zones", type=int, nargs="*", help="zone ids")
     s.add_argument("--all", action="store_true", help="every zone")
     s.set_defaults(fn=cmd_zone_guest)
+    s = zone.add_parser("new", parents=[common], help="create a zone in a section")
+    s.add_argument("name")
+    s.add_argument("--section", type=int, required=True, help="section id")
+    s.set_defaults(fn=_zone_new)
+    rename(zone, "zone", _zone_rename)
+    tree_delete(zone, "zone", _TREE["zone"][1])
 
     at = sub.add_parser("asset-type", help="asset types (templates)").add_subparsers(dest="action", required=True)
     s = at.add_parser("list", parents=[common], help="list asset types")
@@ -1366,6 +1585,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--clear", action="store_true", help="remove the type; then every argument is an asset id")
     s.add_argument("targets", nargs="+", metavar="code_and_asset_ids", help="<code> <asset_id …> (only ids with --clear)")
     s.set_defaults(fn=cmd_asset_set_type)
+    s = asset.add_parser("show", parents=[common], help="section, zone, types, feeder, running state, points")
+    s.add_argument("id", type=int, help="asset id")
+    s.set_defaults(fn=cmd_asset_show)
+    s = asset.add_parser("set", parents=[common], help="change only what is given; none clears")
+    s.add_argument("id", type=int, help="asset id")
+    s.add_argument("--name")
+    s.add_argument("--zone", type=_id_or_none, metavar="ZONE_ID|none")
+    s.add_argument("--fed-from", type=_id_or_none, metavar="ASSET_ID|none", help="the asset (panel, box) feeding it")
+    s.add_argument("--type", metavar="CODE|none", help="asset type code")
+    s.set_defaults(fn=cmd_asset_set)
+    s = asset.add_parser("new", parents=[common], help="create an asset in a section")
+    s.add_argument("name")
+    s.add_argument("--section", type=int, required=True, help="section id")
+    s.add_argument("--zone", type=int, help="zone id")
+    s.add_argument("--type", help="asset type code")
+    s.set_defaults(fn=_asset_new)
+    tree_delete(asset, "asset", _TREE["asset"][1])
 
     s = sub.add_parser("alarms", parents=[common], help="a point's alarm limits")
     s.add_argument("point", type=int)
@@ -1457,6 +1693,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("activity", parents=[common], help="recent status changes, notes, findings, route runs")
     s.add_argument("-n", "--limit", type=int, default=30)
     s.add_argument("--section", type=int, help="section id")
+    s.add_argument("--asset", type=int, help="asset id")
+    s.add_argument("--kind", choices=["status_change", "comment", "finding", "route_completion"])
     s.set_defaults(fn=cmd_activity)
     s = sub.add_parser("search", parents=[common], help="search assets, points, routes, comments, notes …")
     s.add_argument("query")
@@ -1571,6 +1809,14 @@ def main(argv: list[str] | None = None) -> None:
             # a proxy/error page, not the API: don't dump the HTML
             sys.exit(f"Error: {e.status} from {_load()['url']} (server unavailable or not a Mechbase API)")
         sys.exit(f"Error: {e}")
+    except (httpx.HTTPError, httpx.InvalidURL) as e:  # offline, server down, a bad MECHBASE_URL
+        sys.exit(f"Error: can't reach {_load()['url']}: {str(e) or type(e).__name__}")
+    except EOFError:  # _ask() with stdin closed or not a terminal
+        sys.exit("Cancelled: no terminal to confirm on; pass -y" if hasattr(args, "yes") else "Cancelled: no terminal to answer on.")
+    except json.JSONDecodeError as e:
+        sys.exit(f"Error: not valid JSON: {e}")
+    except OSError as e:  # a local file: checklist, document, photo, output path
+        sys.exit(f"Error: {e.filename}: {e.strerror}" if e.filename else f"Error: {e}")
     except KeyboardInterrupt:
         sys.exit(130)
 

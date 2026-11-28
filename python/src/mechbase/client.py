@@ -86,11 +86,12 @@ class Mechbase:
     DEFAULT_BASE_URL = "https://app.mechbase.io"
 
     def __init__(self, *, token: str, base_url: str = DEFAULT_BASE_URL, timeout: float = 30.0,
-                 max_retries: int = MAX_RETRIES, timezone: str | None = None):
+                 max_retries: int = MAX_RETRIES, timezone: str | None = None, on_wait=None):
         """timezone: IANA zone sent as X-Timezone on every request, so "today" (dashboards, hours) is
-        yours; default this machine's zone, "" sends none."""
+        yours; default this machine's zone, "" sends none. on_wait(status, seconds): called before
+        each retry's wait (a 429, or a 502/503/504 on a read)."""
         self._http = HttpClient(token=token, base_url=base_url, timeout=timeout, max_retries=max_retries,
-                                timezone=timezone)
+                                timezone=timezone, on_wait=on_wait)
         self.tunnels = Tunnels(self._http)
         self.push = Push(self._http)
 

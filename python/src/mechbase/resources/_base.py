@@ -23,9 +23,20 @@ _UNSET: Any = object()  # omitted argument (send nothing) vs None (send null)
 
 
 def _paginated(http, path: str, *, params: dict, parse) -> list:
+    """Up to params["limit"] items, walking `offset` past the server's page cap (200) until `total`."""
     params = {k: v for k, v in params.items() if v is not None and v != ""}
-    body = http.request("GET", path, params=params)
-    return [parse(i) for i in body["items"]]
+    want = params.get("limit")
+    items: list = []
+    while True:
+        body = http.request("GET", path, params=params)
+        page = body["items"]
+        items += page
+        offset = params.get("offset", 0) + len(page)
+        total = body.get("total")
+        if not page or want is None or len(items) >= want or total is None or offset >= total:
+            break
+        params = {**params, "offset": offset, "limit": want - len(items)}
+    return [parse(i) for i in items[:want]]
 
 
 def _clean(d: dict) -> dict:

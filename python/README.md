@@ -35,8 +35,10 @@ Retry-safe writes take a client-minted `uuid=` (routes, checks, surveys, photo a
 `idempotency_key=` (measurements, route answers, amendments).
 
 Throttled requests (HTTP 429) are retried up to 6 attempts in total, waiting `Retry-After`
-(when sent) or 1, 2, 4... seconds, before raising `MechbaseError`. A wait over 60 s (the API's
-burst window is 60 requests a minute) fails at once with the server's message.
+(when sent) or 1, 2, 4... seconds, before raising `MechbaseError`. A wait over 60 s (the API allows
+300 requests a minute and 5000 an hour) fails at once with the server's message. Reads (GET/HEAD)
+answered 502/503/504 are retried twice (0.5 s, 1 s, or `Retry-After`). `on_wait=lambda status, s: ...`
+is called before each wait. List methods follow pages past the server's 200-row cap up to `limit`.
 
 ## Command line
 
@@ -46,6 +48,13 @@ The package installs a `mechbase` command:
 pipx install mechbase
 mechbase login                       # once; token stored in ~/.config/mechbase/config.json
 mechbase points --asset 1
+mechbase sections ; mechbase zones --section 3 ; mechbase assets --zone 4   # ids are the web URL numbers
+mechbase asset show 5                # section, zone, types, fed from, running state, points
+mechbase asset set 5 --zone none --fed-from 9 --type QB-STD   # only what is given; none clears
+mechbase section new "Boilers" ; mechbase section rename 3 "Boiler house" ; mechbase section delete 3
+mechbase zone new "Room A" --section 3 ; mechbase zone rename 4 "Room B" ; mechbase zone delete 4
+mechbase asset new "Pump 1" --section 3 --zone 4 ; mechbase asset delete 5 --cascade   # with its points
+mechbase point new 5 "DE bearing" --type VB ; mechbase point rename 2 "NDE" ; mechbase point delete 2
 mechbase readings 2                  # latest readings of point 2
 mechbase reading show 2 766          # values, state and top spectrum peaks (electrical lines tagged)
 mechbase reading delete 2 767
@@ -85,6 +94,7 @@ mechbase source delete 2 6f1c
 mechbase overview                    # status counts, needs attention, running routes, back to normal
 mechbase alerts                      # every asset needing attention (--silent: the silent ones)
 mechbase activity -n 50              # status changes, notes, findings, route runs, by day
+mechbase activity --asset 5 --kind finding   # one asset; kind: status_change comment finding route_completion
 mechbase search pump --in points     # counts per category and the matches
 mechbase hours --since 2026-11-01    # running hours of production-tracked assets (default today)
 mechbase production set 4 off        # mark asset 4 stopped from now (on: running)
@@ -113,6 +123,9 @@ Routes take a name or the start of a uuid, and checks their number (`#3`), label
 Devices, groups and tunnels take a name or the start of a uuid. `source` and `group` fields are
 the web form's (`key=value`; plain numbers, `null`, `true` and `false` are sent as JSON, and
 `key='"1.50"'` forces a string), and any field left out keeps its value.
+
+Deletes ask first (`-y` skips); one the server refuses because something is still inside says what,
+and `--cascade` deletes that too.
 
 Reading numbers are the ones in the web URL (`…/measurementpoints/2/measurements/766/`).
 Add `--json` to any command for scripting; `MECHBASE_TOKEN`, `MECHBASE_URL` and

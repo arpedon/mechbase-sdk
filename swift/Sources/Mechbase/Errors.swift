@@ -13,6 +13,8 @@ public enum MechbaseError: Error, CustomStringConvertible {
     case tooLarge(String)
     /// 422.
     case validation(String)
+    /// 429. `retryAfter` is the server's wait in seconds, when it sent one.
+    case rateLimited(String, retryAfter: TimeInterval? = nil)
     /// Any other non-2xx response.
     case server(Int, String)
     /// URLSession or decoding failure.
@@ -25,6 +27,7 @@ public enum MechbaseError: Error, CustomStringConvertible {
         case .conflict(let m, _): return "conflict: \(m)"
         case .tooLarge(let m): return "tooLarge: \(m)"
         case .validation(let m): return "validation: \(m)"
+        case .rateLimited(let m, _): return "rateLimited: \(m)"
         case .server(let code, let m): return "server(\(code)): \(m)"
         case .transport(let e): return "transport: \(e)"
         }
@@ -36,7 +39,7 @@ public enum MechbaseError: Error, CustomStringConvertible {
         let message: String
         switch self {
         case .auth(let m), .notFound(let m), .tooLarge(let m), .validation(let m), .server(_, let m): message = m
-        case .conflict(let m, _): message = m
+        case .conflict(let m, _), .rateLimited(let m, _): message = m
         case .transport: return nil
         }
         guard let space = message.firstIndex(of: " "), Int(message[..<space]) != nil else { return message }
