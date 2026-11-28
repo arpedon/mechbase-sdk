@@ -197,9 +197,11 @@ class HttpClient:
                 response.read()
                 self._handle(response)
             written = 0
-            with open(dest, "wb") as fh:
+            part = f"{dest}.part"  # a dropped connection must not leave a short file under the real name
+            with open(part, "wb") as fh:
                 for chunk in response.iter_bytes():
                     written += fh.write(chunk)
+        os.replace(part, dest)
         return written
 
     @staticmethod

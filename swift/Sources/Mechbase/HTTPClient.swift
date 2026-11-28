@@ -209,7 +209,8 @@ final class HTTPClient: Sendable {
         case 409: return .conflict(message, body: data)
         case 413: return .tooLarge(message)
         case 422: return .validation(message)
-        case 429: return .rateLimited(message, retryAfter: retryAfter.flatMap(TimeInterval.init))
+        // Only a sane wait: a proxy's `inf` or `1e30` would trap an app that rounds it to an Int.
+        case 429: return .rateLimited(message, retryAfter: retryAfter.flatMap(TimeInterval.init).flatMap { (0...86_400).contains($0) ? $0 : nil })
         default: return .server(status, message)
         }
     }

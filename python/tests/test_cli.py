@@ -358,3 +358,16 @@ def test_activity_by_asset_and_kind(cli, capsys):
     main(["activity", "--asset", "5", "--kind", "finding"])
     params = feed.calls.last.request.url.params
     assert params["asset_id"] == "5" and params["kind"] == "finding"
+
+
+@respx.mock
+def test_a_confirmation_keeps_json_output_clean(cli, capsys, monkeypatch):
+    """The prompt goes to stderr: `echo y | mechbase … --json` must print only JSON on stdout."""
+    import io
+    respx.get(f"{B}/zones/4").mock(return_value=httpx.Response(200, json=ZONE))
+    respx.delete(f"{B}/zones/4").mock(return_value=httpx.Response(200, json={"deleted": True, "uuid": "z"}))
+    monkeypatch.setattr("sys.stdin", io.StringIO("y\n"))
+    main(["zone", "delete", "4", "--json"])
+    out, err = capsys.readouterr()
+    assert json.loads(out)["deleted"] is True
+    assert "[y/N]" in err

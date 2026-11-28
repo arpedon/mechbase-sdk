@@ -20,6 +20,8 @@ final class TransportTests: XCTestCase {
         guard case .rateLimited(_, let wait) = error else { return XCTFail("\(error)") }
         XCTAssertEqual(wait, 40)
         XCTAssertEqual(error.detail, "Too many requests.")
+        guard case .rateLimited(_, let bogus) = HTTPClient.mapError(status: 429, data: Data(), retryAfter: "inf") else { return XCTFail() }
+        XCTAssertNil(bogus)
     }
 
     func testValidationListReadsAsWords() {

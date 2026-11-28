@@ -33,6 +33,7 @@ MECHBASE_INSTALLATION override the stored config and are never written to it
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import getpass
 import html
@@ -173,7 +174,7 @@ def peaks(freq: list[float], amp: list[float], *, top: int = 10, line_hz: float 
 
 
 def cmd_login(args, cfg):
-    email = args.email or input("Email: ")
+    email = args.email or _ask("Email: ")
     password = getpass.getpass("Password: ")
     url = args.url or cfg["url"]
     with HttpClient(token=None, base_url=url) as http:
@@ -279,7 +280,7 @@ def cmd_reading_delete(args, cfg):
     if not args.yes:
         m = inst.measurements.get(args.point, args.reading)
         print(_reading_row(m))
-        if input(f"Delete reading {args.reading} of point {args.point}? It cannot be undone. [y/N] ").lower() != "y":
+        if _ask(f"Delete reading {args.reading} of point {args.point}? It cannot be undone. [y/N] ").lower() != "y":
             sys.exit("Cancelled.")
     inst.measurements.delete(args.point, args.reading)
     _done(args, {"deleted": True, "point": args.point, "reading": args.reading},
@@ -385,7 +386,7 @@ def cmd_photo_add(args, cfg):
 def cmd_photo_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     res = inst.assets if args.kind == "asset" else inst.measurement_points
-    if not args.yes and input(f"Delete photo {args.photo} of {args.kind} {args.id}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete photo {args.photo} of {args.kind} {args.id}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     res.delete_photo(args.id, args.photo)
     _done(args, {"deleted": True, args.kind: args.id, "photo": args.photo}, f"Deleted photo {args.photo} of {args.kind} {args.id}.")
@@ -416,7 +417,7 @@ def cmd_comment_add(args, cfg):
 
 def cmd_comment_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
-    if not args.yes and input(f"Delete comment #{args.comment} on asset {args.asset}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete comment #{args.comment} on asset {args.asset}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.comments.delete(args.asset, args.comment)
     _done(args, {"deleted": True, "asset": args.asset, "comment": args.comment}, f"Deleted comment #{args.comment}.")
@@ -439,7 +440,7 @@ def cmd_doc_add(args, cfg):
 
 def cmd_doc_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
-    if not args.yes and input(f"Delete document {args.document} of asset {args.asset}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete document {args.document} of asset {args.asset}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.documents.delete(args.asset, args.document)
     _done(args, {"deleted": True, "asset": args.asset, "document": args.document}, f"Deleted document {args.document}.")
@@ -572,6 +573,12 @@ def _fields(pairs: list[str]) -> dict:
             sys.exit(f"Expected key=value, got: {pair}")
         out[key] = json.loads(value) if _JSON_SCALAR.fullmatch(value) else value
     return out
+
+
+def _ask(prompt: str) -> str:
+    """input(), with the prompt on stderr: stdout stays clean for --json and pipes."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return input(prompt)
 
 
 def _matches(items: list[dict], ref: str, keys: tuple[str, ...]) -> list[dict]:
@@ -745,7 +752,7 @@ def cmd_source_set(args, cfg):
 def cmd_source_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     s = _source(inst, args.point, args.source)
-    if not args.yes and input(f"Remove source {s['uuid']} from point {args.point}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Remove source {s['uuid']} from point {args.point}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.sources.delete(args.point, s["uuid"])
     _done(args, {"deleted": True, "point": args.point, "source": s["uuid"]}, f"Removed source {s['uuid']}.")
@@ -951,8 +958,9 @@ def _route(inst, ref: str) -> dict:
         return {"uuid": ref, "name": ref}
     keys = ("uuid", "name")
     routes = [dataclasses.asdict(r) for r in inst.routes.list(q=ref, limit=200)]  # the server's name search
-    if not _matches(routes, ref, keys):
-        # ponytail: a uuid prefix has no server search; scans the first 1000 routes
+    if not any(r["name"].lower() == ref.lower() for r in routes):
+        # Not a whole name: a uuid prefix has no server search, and a name hit must not hide a second
+        # route whose uuid starts the same. ponytail: scans the first 1000 routes
         routes = [dataclasses.asdict(r) for r in inst.routes.list(limit=1000)]
     return _pick(routes, ref, keys, "route")
 
@@ -999,7 +1007,7 @@ def cmd_ncs(args, cfg):
 
 def cmd_nc_resolve(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
-    if not args.yes and input(f"Resolve non-conformity {args.response}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Resolve non-conformity {args.response}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     n = inst.non_conformities.resolve(args.response, comment=args.comment)
     print(json.dumps(n, indent=2) if args.json else f"Resolved {n['label']} ({n['route_name']}).")
@@ -1040,7 +1048,7 @@ def cmd_route_rename(args, cfg):
 def cmd_route_delete(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     r = _route(inst, args.route)
-    if not args.yes and input(f"Delete route {r['name']} and all its runs? It cannot be undone. [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Delete route {r['name']} and all its runs? It cannot be undone. [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.routes.delete(r["uuid"])
     _done(args, {"deleted": True, "route": r["uuid"]}, f"Deleted route {r['name']}.")
@@ -1071,7 +1079,7 @@ def cmd_check_rm(args, cfg):
     inst = _inst(args, cfg, _client(cfg))
     route = _route(inst, args.route)["uuid"]
     c = _check(inst, route, args.check)
-    if not args.yes and input(f"Remove check #{c['check_id']} {c['label']}? [y/N] ").lower() != "y":
+    if not args.yes and _ask(f"Remove check #{c['check_id']} {c['label']}? [y/N] ").lower() != "y":
         sys.exit("Cancelled.")
     inst.routes.delete_item(route, c["uuid"])
     _done(args, {"deleted": True, "route": route, "check": c["check_id"], "uuid": c["uuid"]},
@@ -1285,7 +1293,7 @@ def _tree_delete(args, cfg):
     if not args.yes:
         name = res.get(args.id).name
         also = f" and {_TREE[kind][1]}" if args.cascade else ""
-        if input(f"Delete {kind} {args.id} {name}{also}? It cannot be undone. [y/N] ").lower() != "y":
+        if _ask(f"Delete {kind} {args.id} {name}{also}? It cannot be undone. [y/N] ").lower() != "y":
             sys.exit("Cancelled.")
     try:
         r = res.delete(args.id, cascade=args.cascade)
@@ -1802,8 +1810,8 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(f"Error: {e.status} from {_load()['url']} (server unavailable or not a Mechbase API)")
         sys.exit(f"Error: {e}")
     except (httpx.HTTPError, httpx.InvalidURL) as e:  # offline, server down, a bad MECHBASE_URL
-        sys.exit(f"Error: can't reach {_load()['url']}: {e or type(e).__name__}")
-    except EOFError:  # input() with stdin closed or not a terminal
+        sys.exit(f"Error: can't reach {_load()['url']}: {str(e) or type(e).__name__}")
+    except EOFError:  # _ask() with stdin closed or not a terminal
         sys.exit("Cancelled: no terminal to confirm on; pass -y" if hasattr(args, "yes") else "Cancelled: no terminal to answer on.")
     except json.JSONDecodeError as e:
         sys.exit(f"Error: not valid JSON: {e}")
