@@ -19,9 +19,12 @@ from .errors import (
 )
 
 MAX_RETRIES = 5
-# The API allows 60 requests a minute: a 429 asks for up to ~60 s, so a bulk job waits it out;
-# a longer wait (the hourly window) fails fast with the server's message.
+# The API allows 300 requests a minute and 5000 an hour: a 429 from the minute window asks for up to
+# ~60 s, so a bulk job waits it out; a longer wait (the hourly window) fails fast with the server's message.
 MAX_WAIT = 60.0
+# A GET/HEAD answered 502/503/504 (a deploy, a proxy hiccup) is retried this many times.
+BUSY_RETRIES = 2
+BUSY = (502, 503, 504)
 
 
 def _retry_after(response: httpx.Response) -> float | None:
@@ -88,11 +91,13 @@ def _streams(files) -> list:
 
 class HttpClient:
     def __init__(self, *, token: str | None, base_url: str, timeout: float = 30.0, sleep=time.sleep,
-                 max_retries: int = MAX_RETRIES, timezone: str | None = None):
-        """max_retries: how many times a 429 is retried (0 turns retrying off).
-        timezone: IANA zone sent as X-Timezone ("today" on the server); None = this machine's, "" = none."""
+                 max_retries: int = MAX_RETRIES, timezone: str | None = None, on_wait=None):
+        """max_retries: how many times a 429 is retried (0 turns retrying off, the 502/503/504 retry too).
+        timezone: IANA zone sent as X-Timezone ("today" on the server); None = this machine's, "" = none.
+        on_wait: called as on_wait(status, seconds) before each retry's sleep (e.g. to tell a user why)."""
         self._sleep = sleep
         self._max_retries = max(0, max_retries)
+        self._on_wait = on_wait
         headers = {
             "User-Agent": "mechbase-python/0.2",
             "Accept": "application/json",
@@ -145,8 +150,9 @@ class HttpClient:
         streams = _streams(files)
         starts = [f.tell() for f in streams if _seekable(f)]
         retryable = len(starts) == len(streams)
-        attempts = self._max_retries + 1
-        for attempt in range(attempts):
+        throttled = 0
+        busy_left = BUSY_RETRIES if self._max_retries and method.upper() in ("GET", "HEAD") else 0
+        while True:
             response = self._client.request(
                 method,
                 path,
@@ -156,21 +162,45 @@ class HttpClient:
                 files=files,
                 headers=headers,
             )
-            if response.status_code != 429 or not retryable or attempt == attempts - 1:
-                break
-            # The server throttles before doing any work, so a retry is safe for every method.
+            status = response.status_code
             wait = _retry_after(response)
-            if wait is None:
-                wait = 2.0**attempt
-            if wait > MAX_WAIT:
-                # Fail fast rather than stall for minutes; the error's retry_after lets the caller wait.
-                self._handle(
-                    response, note=f" (the server asked to wait {wait:g} s, over the {MAX_WAIT:g} s retry cap)"
-                )
+            if status == 429 and retryable and throttled < self._max_retries:
+                # The server throttles before doing any work, so a retry is safe for every method.
+                if wait is None:
+                    wait = 2.0**throttled
+                if wait > MAX_WAIT:
+                    # Fail fast rather than stall for minutes; the error's retry_after lets the caller wait.
+                    self._handle(
+                        response, note=f" (the server asked to wait {wait:g} s, over the {MAX_WAIT:g} s retry cap)"
+                    )
+                throttled += 1
+            elif status in BUSY and busy_left:
+                # Only reads: a POST that hit a 502 may have been done already.
+                if wait is None:
+                    wait = 0.5 * 2.0 ** (BUSY_RETRIES - busy_left)
+                if wait > MAX_WAIT:
+                    break
+                busy_left -= 1
+            else:
+                break
+            if self._on_wait:
+                self._on_wait(status, wait)
             self._sleep(wait)
             for f, pos in zip(streams, starts):
                 f.seek(pos)
         return response
+
+    def stream_to(self, path: str, dest, *, params: dict | None = None) -> int:
+        """GET `path` into the file `dest` chunk by chunk, not held in memory (no retry). Returns bytes written."""
+        with self._client.stream("GET", path, params=params) as response:
+            if not 200 <= response.status_code < 300:
+                response.read()
+                self._handle(response)
+            written = 0
+            with open(dest, "wb") as fh:
+                for chunk in response.iter_bytes():
+                    written += fh.write(chunk)
+        return written
 
     @staticmethod
     def _handle(response: httpx.Response, note: str = "") -> Any:
