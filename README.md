@@ -10,7 +10,8 @@ Official client SDKs for the [Mechbase](https://app.mechbase.io) condition-monit
 
 The default base URL is `https://app.mechbase.io`. For self-hosted installations, pass your own base URL to the client constructor.
 
-Four languages, one uniform surface:
+Four languages. Python, Swift and Kotlin cover the whole API; Go covers the registry,
+measurements and MaintNode calls an ops script needs:
 
 | Language | Path        | Install                                                              |
 |----------|-------------|---------------------------------------------------------------------|
