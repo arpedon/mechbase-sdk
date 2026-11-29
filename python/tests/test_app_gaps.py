@@ -125,3 +125,16 @@ def test_route_items_carry_editor_fields(inst):
          "unit": "", "subchecks": ["Seal"]}]}))
     item = inst.routes.get("r")["items"][0]
     assert (item["instructions_html"], item["has_own_instructions"], item["subchecks"]) == ("<div>Hold</div>", True, ["Seal"])
+
+
+def test_machine_layout_fields_decode_and_default():
+    from mechbase.models import Asset, MeasurementPoint
+
+    base = {"uuid": "a", "asset_id": 1, "name": "P", "section_id": None, "zone_id": None, "status": 1}
+    assert Asset.from_dict({**base, "body_segments": ["NDE", "DE"]}).body_segments == ["NDE", "DE"]
+    assert Asset.from_dict(base).body_segments == []
+    pt = {"uuid": "p", "point_id": 1, "name": "DE", "asset_id": 1, "status": 1}
+    p = MeasurementPoint.from_dict({**pt, "body_segment": 1, "body_angle": 90})
+    assert (p.body_segment, p.body_angle) == (1, 90)
+    old = MeasurementPoint.from_dict(pt)
+    assert (old.body_segment, old.body_angle) == (None, None)

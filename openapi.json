@@ -6122,6 +6122,7 @@
             "in": "path",
             "name": "route_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Route Uuid",
               "type": "string"
             },
@@ -6351,6 +6352,7 @@
             "in": "path",
             "name": "route_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Route Uuid",
               "type": "string"
             },
@@ -6536,6 +6538,7 @@
             "in": "path",
             "name": "execution_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Execution Uuid",
               "type": "string"
             },
@@ -6605,6 +6608,7 @@
             "in": "path",
             "name": "execution_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Execution Uuid",
               "type": "string"
             },
@@ -6674,6 +6678,7 @@
             "in": "path",
             "name": "execution_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Execution Uuid",
               "type": "string"
             },
@@ -6753,6 +6758,7 @@
             "in": "path",
             "name": "execution_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Execution Uuid",
               "type": "string"
             },
@@ -6842,6 +6848,7 @@
             "in": "path",
             "name": "execution_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Execution Uuid",
               "type": "string"
             },
@@ -6945,6 +6952,7 @@
             "in": "path",
             "name": "execution_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Execution Uuid",
               "type": "string"
             },
@@ -7055,6 +7063,7 @@
             "in": "path",
             "name": "execution_uuid",
             "schema": {
+              "format": "uuid",
               "title": "Execution Uuid",
               "type": "string"
             },
@@ -8781,6 +8790,97 @@
         "description": "Newest first, as the web check page's history.",
         "tags": [
           "routes"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/assessments": {
+      "get": {
+        "operationId": "api_reports_router_list_assessments",
+        "summary": "List engineer's assessments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "execution_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Execution Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AssessmentOut_"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A completed run's assessments, newest first; the first opens the run report.",
+        "tags": [
+          "reports"
         ],
         "security": [
           {
@@ -16351,6 +16451,17 @@
             ],
             "title": "Asset Type"
           },
+          "fed_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fed From"
+          },
           "image_urls": {
             "default": [],
             "items": {
@@ -16394,6 +16505,15 @@
               }
             ],
             "title": "Running Since"
+          },
+          "body_segments": {
+            "default": [],
+            "description": "Machine-layout parts, left to right (e.g. NDE, DE); empty: no layout (non-rotating: always).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Body Segments",
+            "type": "array"
           }
         },
         "required": [
@@ -16571,6 +16691,17 @@
               }
             ],
             "title": "Asset Type"
+          },
+          "fed_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fed From"
           }
         },
         "title": "AssetIn",
@@ -16757,11 +16888,41 @@
             ],
             "title": "Envelope Band High"
           },
+          "envelope_band_auto": {
+            "default": false,
+            "description": "The band is picked per reading; set on the website.",
+            "title": "Envelope Band Auto",
+            "type": "boolean"
+          },
           "has_own_instructions": {
             "default": false,
             "description": "False: `instructions` is the transducer default.",
             "title": "Has Own Instructions",
             "type": "boolean"
+          },
+          "body_segment": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-based index into the asset's `body_segments`.",
+            "title": "Body Segment"
+          },
+          "body_angle": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Degrees around the shaft; 500 means axial.",
+            "title": "Body Angle"
           }
         },
         "required": [
@@ -20094,6 +20255,79 @@
           "offset"
         ],
         "title": "Page[ItemHistoryOut]",
+        "type": "object"
+      },
+      "AssessmentOut": {
+        "description": "An engineer's assessment (#440). ``body_html`` is the sanitised rich\ntext with absolute media URLs; ``body_text`` is the same as plain text.",
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "body_html": {
+            "title": "Body Html",
+            "type": "string"
+          },
+          "body_text": {
+            "title": "Body Text",
+            "type": "string"
+          },
+          "signed_by": {
+            "title": "Signed By",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "execution_uuid": {
+            "format": "uuid",
+            "title": "Execution Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "body_html",
+          "body_text",
+          "signed_by",
+          "created_at",
+          "execution_uuid"
+        ],
+        "title": "AssessmentOut",
+        "type": "object"
+      },
+      "Page_AssessmentOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[AssessmentOut]",
         "type": "object"
       },
       "HardwareIn": {
@@ -26963,6 +27197,16 @@
               }
             ],
             "title": "Alert Since"
+          },
+          "engineer_note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngineerNoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -27130,6 +27374,30 @@
           "last_reading"
         ],
         "title": "BriefingOut",
+        "type": "object"
+      },
+      "EngineerNoteOut": {
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "text",
+          "created_at"
+        ],
+        "title": "EngineerNoteOut",
         "type": "object"
       },
       "LastRunOut": {

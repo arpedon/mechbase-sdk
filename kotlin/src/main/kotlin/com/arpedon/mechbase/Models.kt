@@ -128,6 +128,8 @@ data class Asset(
     val running: String? = null,
     /** When that run began (ISO 8601). */
     @SerialName("running_since") val runningSince: String? = null,
+    /** Machine-layout parts, left to right (e.g. "NDE", "DE"); empty = no layout (and on older servers). */
+    @SerialName("body_segments") val bodySegments: List<String> = emptyList(),
 )
 
 @Serializable
@@ -168,6 +170,10 @@ data class MeasurementPoint(
     @SerialName("envelope_band_high") val envelopeBandHigh: Int? = null,
     /** False: [instructions] is the transducer type's default. */
     @SerialName("has_own_instructions") val hasOwnInstructions: Boolean = false,
+    /** 0-based index into the asset's [Asset.bodySegments]; null when not placed (and on older servers). */
+    @SerialName("body_segment") val bodySegment: Int? = null,
+    /** Degrees around the shaft; 500 means axial. Null when not placed. */
+    @SerialName("body_angle") val bodyAngle: Int? = null,
 )
 
 @Serializable
