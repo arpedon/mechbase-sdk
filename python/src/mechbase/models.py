@@ -126,6 +126,8 @@ class Asset:
     # Production-tracked assets only: "on" / "off" from the latest run, "stale" when its last ping is too old.
     running: str | None = None
     running_since: str | None = None  # when that run began
+    # Machine-layout parts, left to right (e.g. "NDE", "DE"); [] = no layout (and on older servers).
+    body_segments: list[str] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -146,6 +148,7 @@ class Asset:
             photos=[Photo.from_dict(p) for p in d.pop("photos", None) or []],
             running=d.pop("running", None),
             running_since=d.pop("running_since", None),
+            body_segments=d.pop("body_segments", None) or [],
             extra=d,
         )
 
@@ -187,6 +190,8 @@ class MeasurementPoint:
     envelope_band_low: int | None = None
     envelope_band_high: int | None = None
     has_own_instructions: bool = False
+    body_segment: int | None = None  # 0-based index into the asset's body_segments
+    body_angle: int | None = None  # degrees around the shaft; 500 = axial
 
     @classmethod
     def from_dict(cls, d: dict) -> "MeasurementPoint":
@@ -210,6 +215,8 @@ class MeasurementPoint:
             envelope_band_low=d.get("envelope_band_low"),
             envelope_band_high=d.get("envelope_band_high"),
             has_own_instructions=bool(d.get("has_own_instructions")),
+            body_segment=d.get("body_segment"),
+            body_angle=d.get("body_angle"),
         )
 
 

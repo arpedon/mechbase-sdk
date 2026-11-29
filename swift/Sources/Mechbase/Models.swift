@@ -210,10 +210,13 @@ public struct Asset: Codable, Sendable {
     public let running: String?
     /// When that run began (ISO 8601).
     public let runningSince: String?
+    /// Machine-layout parts, left to right (e.g. "NDE", "DE"); `[]` = no layout (and on older servers).
+    public let bodySegments: [String]
 
     enum CodingKeys: String, CodingKey {
         case uuid, name, status, photos, running
         case runningSince = "running_since"
+        case bodySegments = "body_segments"
         case assetType = "asset_type"
         case fedFrom = "fed_from"
         case imageUrls = "image_urls"
@@ -242,6 +245,7 @@ public struct Asset: Codable, Sendable {
         self.fedFrom = (try? c.decodeIfPresent(Int.self, forKey: .fedFrom)) ?? nil
         self.running = (try? c.decodeIfPresent(String.self, forKey: .running)) ?? nil
         self.runningSince = (try? c.decodeIfPresent(String.self, forKey: .runningSince)) ?? nil
+        self.bodySegments = (try? c.decode([String].self, forKey: .bodySegments)) ?? []
     }
 }
 
@@ -287,9 +291,14 @@ public struct MeasurementPoint: Codable, Sendable {
     public let envelopeBandHigh: Int?
     /// False: `instructions` is the transducer type's default.
     public let hasOwnInstructions: Bool
+    /// 0-based index into the asset's `bodySegments`; nil when not placed (and on older servers).
+    public let bodySegment: Int?
+    /// Degrees around the shaft; 500 means axial. nil when not placed.
+    public let bodyAngle: Int?
 
     enum CodingKeys: String, CodingKey {
         case uuid, name, location, status, instructions, photos, bearing
+        case bodySegment = "body_segment", bodyAngle = "body_angle"
         case nominalRpm = "nominal_rpm", speedRatio = "speed_ratio", envelopeBandLow = "envelope_band_low"
         case envelopeBandHigh = "envelope_band_high", hasOwnInstructions = "has_own_instructions"
         case imageUrls = "image_urls"
@@ -324,6 +333,8 @@ public struct MeasurementPoint: Codable, Sendable {
         self.envelopeBandLow = try c.decodeIfPresent(Int.self, forKey: .envelopeBandLow)
         self.envelopeBandHigh = try c.decodeIfPresent(Int.self, forKey: .envelopeBandHigh)
         self.hasOwnInstructions = (try? c.decode(Bool.self, forKey: .hasOwnInstructions)) ?? false
+        self.bodySegment = (try? c.decodeIfPresent(Int.self, forKey: .bodySegment)) ?? nil
+        self.bodyAngle = (try? c.decodeIfPresent(Int.self, forKey: .bodyAngle)) ?? nil
     }
 }
 
