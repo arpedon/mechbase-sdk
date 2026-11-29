@@ -16508,7 +16508,7 @@
           },
           "body_segments": {
             "default": [],
-            "description": "Machine-layout parts, left to right (e.g. NDE, DE); empty: no layout.",
+            "description": "Machine-layout parts, left to right (e.g. NDE, DE); empty: no layout (non-rotating: always).",
             "items": {
               "type": "string"
             },
