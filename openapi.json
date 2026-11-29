@@ -16707,6 +16707,57 @@
         "title": "AssetIn",
         "type": "object"
       },
+      "CrossedLimitOut": {
+        "description": "The alarm limit a reading is past (D-059, D-064): the outermost limit of a plain\nthreshold rule on the rule's own metric. Absent (null) for a normal reading, a state\nraised by anything else (hot cluster, envelope, another rule) and a maintenance-due rule.\nThe limit is the rule's as it stands now.",
+        "properties": {
+          "key": {
+            "description": "The data key the rule watches (a key of `data`).",
+            "title": "Key",
+            "type": "string"
+          },
+          "value": {
+            "description": "The reading's value of `key`, in `unit`.",
+            "title": "Value",
+            "type": "number"
+          },
+          "limit": {
+            "description": "The limit it is past, in `unit`.",
+            "title": "Limit",
+            "type": "number"
+          },
+          "unit": {
+            "description": "The native unit, the one `data` is in (unlike `display_units`' `unit`, which is the viewer's).",
+            "title": "Unit",
+            "type": "string"
+          },
+          "display_value": {
+            "description": "`value` in `display_unit`, unrounded: format it for display.",
+            "title": "Display Value",
+            "type": "number"
+          },
+          "display_limit": {
+            "description": "`limit` in `display_unit`, unrounded: format it for display.",
+            "title": "Display Limit",
+            "type": "number"
+          },
+          "display_unit": {
+            "description": "This viewer's unit for `key` (equal to `unit` when it does not convert).",
+            "title": "Display Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "limit",
+          "unit",
+          "display_value",
+          "display_limit",
+          "display_unit"
+        ],
+        "title": "CrossedLimitOut",
+        "type": "object"
+      },
       "DisplayUnitOut": {
         "properties": {
           "native": {
@@ -16909,7 +16960,7 @@
                 "type": "null"
               }
             ],
-            "description": "0-based index into the asset's `body_segments`.",
+            "description": "0-based index into the asset's `body_segments`; may be out of range (check it).",
             "title": "Body Segment"
           },
           "body_angle": {
@@ -16923,6 +16974,29 @@
             ],
             "description": "Degrees around the shaft; 500 means axial.",
             "title": "Body Angle"
+          },
+          "layout_color": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-9: a vibration or ultrasound point's swatch colour, the website's (and, where the asset has a layout, its dot's): set on every asset, whatever its equipment type; `body_segments` says whether a layout exists. Null for other types (thermography groups' per-group swatch colours are not exposed).",
+            "title": "Layout Color"
+          },
+          "crossed_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossedLimitOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The limit past which the reading the website's point header shows is: its latest, but while the machine is stopped the last running one, which may not be the newest reading. Show it beside `crossed_limit.value`, not beside the newest reading. Set by GET one point only: null in lists and write responses."
           }
         },
         "required": [
@@ -17857,6 +17931,16 @@
               }
             ],
             "title": "File Url"
+          },
+          "crossed_limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CrossedLimitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

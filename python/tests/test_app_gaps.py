@@ -138,3 +138,19 @@ def test_machine_layout_fields_decode_and_default():
     assert (p.body_segment, p.body_angle) == (1, 90)
     old = MeasurementPoint.from_dict(pt)
     assert (old.body_segment, old.body_angle) == (None, None)
+
+
+def test_derived_facts_decode_and_default():
+    from mechbase.models import Measurement, MeasurementPoint
+
+    crossed = {"key": "value", "value": 85.0, "limit": 80.0, "unit": "°C",
+               "display_value": 185.0, "display_limit": 176.0, "display_unit": "°F"}
+    pt = {"uuid": "p", "point_id": 1, "name": "DE", "asset_id": 1, "status": 4}
+    p = MeasurementPoint.from_dict({**pt, "layout_color": 3, "crossed_limit": crossed})
+    assert (p.layout_color, p.crossed_limit) == (3, crossed)
+    old = MeasurementPoint.from_dict(pt)
+    assert (old.layout_color, old.crossed_limit) == (None, None)
+    m = {"uuid": "m", "measurement_point_id": 1, "point_sequence": 2, "data": {}, "status": "major",
+         "notes": "", "created_at": "2026-11-29T00:00:00Z"}
+    assert Measurement.from_dict({**m, "crossed_limit": crossed}).crossed_limit == crossed
+    assert Measurement.from_dict(m).crossed_limit is None
