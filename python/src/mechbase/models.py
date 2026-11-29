@@ -192,6 +192,12 @@ class MeasurementPoint:
     has_own_instructions: bool = False
     body_segment: int | None = None  # 0-based index into the asset's body_segments
     body_angle: int | None = None  # degrees around the shaft; 500 = axial
+    # 0-9: the point's colour on its asset's layout (the website's dot/swatch); None off the layout
+    # (not vibration/ultrasound, or a non-rotating asset) and on older servers.
+    layout_color: int | None = None
+    # {"key", "value", "limit", "unit", "display_value", "display_limit", "display_unit"}: the limit the
+    # reading the point page shows is past. Set by `get` only; None in lists, when normal, and on older servers.
+    crossed_limit: dict | None = None
 
     @classmethod
     def from_dict(cls, d: dict) -> "MeasurementPoint":
@@ -217,6 +223,8 @@ class MeasurementPoint:
             has_own_instructions=bool(d.get("has_own_instructions")),
             body_segment=d.get("body_segment"),
             body_angle=d.get("body_angle"),
+            layout_color=d.get("layout_color"),
+            crossed_limit=d.get("crossed_limit"),
         )
 
 
@@ -241,6 +249,9 @@ class Measurement:
     created_at: str
     external_id: str | None = None
     file_url: str | None = None
+    # The limit this reading is past (same shape as MeasurementPoint.crossed_limit); None when it is
+    # past none, and on older servers.
+    crossed_limit: dict | None = None
 
     @classmethod
     def from_dict(cls, d: dict) -> "Measurement":
@@ -254,6 +265,7 @@ class Measurement:
             created_at=d["created_at"],
             external_id=d.get("external_id"),
             file_url=d.get("file_url"),
+            crossed_limit=d.get("crossed_limit"),
         )
 
 

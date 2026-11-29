@@ -174,6 +174,32 @@ data class MeasurementPoint(
     @SerialName("body_segment") val bodySegment: Int? = null,
     /** Degrees around the shaft; 500 means axial. Null when not placed. */
     @SerialName("body_angle") val bodyAngle: Int? = null,
+    /**
+     * 0-9: the point's colour on its asset's layout (the website's dot and swatch). Null off the layout
+     * (not vibration/ultrasound, or a non-rotating asset) and on older servers.
+     */
+    @SerialName("layout_color") val layoutColor: Int? = null,
+    /**
+     * The limit the reading the point page shows is past (its latest; while stopped, the last running one).
+     * Set by [MeasurementPoints.get] only: null in lists and write responses, when normal, and on older servers.
+     */
+    @SerialName("crossed_limit") val crossedLimit: CrossedLimit? = null,
+)
+
+/**
+ * The alarm limit a reading is past, stated by the server (D-064): the outermost limit of a plain
+ * threshold rule on its own metric. [value] and [limit] are in the native [unit] (like `data`);
+ * [displayValue] and [displayLimit] in the viewer's [displayUnit].
+ */
+@Serializable
+data class CrossedLimit(
+    val key: String,
+    val value: Double,
+    val limit: Double,
+    val unit: String,
+    @SerialName("display_value") val displayValue: Double,
+    @SerialName("display_limit") val displayLimit: Double,
+    @SerialName("display_unit") val displayUnit: String,
 )
 
 @Serializable
@@ -192,6 +218,8 @@ data class Measurement(
     @SerialName("created_at") val createdAt: String,
     @SerialName("file_url") val fileUrl: String? = null,
     @SerialName("external_id") val externalId: String? = null,
+    /** The limit this reading is past; null when it is past none, and on older servers. */
+    @SerialName("crossed_limit") val crossedLimit: CrossedLimit? = null,
 )
 
 @Serializable

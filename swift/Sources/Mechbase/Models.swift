@@ -295,10 +295,17 @@ public struct MeasurementPoint: Codable, Sendable {
     public let bodySegment: Int?
     /// Degrees around the shaft; 500 means axial. nil when not placed.
     public let bodyAngle: Int?
+    /// 0-9: the point's colour on its asset's layout (the website's dot and swatch). nil off the
+    /// layout (not vibration/ultrasound, or a non-rotating asset) and on older servers.
+    public let layoutColor: Int?
+    /// The limit the reading the point page shows is past (its latest; while stopped, the last running one).
+    /// Set by ``MeasurementPoints/get(id:)`` only: nil in lists and write responses, when normal, and on older servers.
+    public let crossedLimit: CrossedLimit?
 
     enum CodingKeys: String, CodingKey {
         case uuid, name, location, status, instructions, photos, bearing
         case bodySegment = "body_segment", bodyAngle = "body_angle"
+        case layoutColor = "layout_color", crossedLimit = "crossed_limit"
         case nominalRpm = "nominal_rpm", speedRatio = "speed_ratio", envelopeBandLow = "envelope_band_low"
         case envelopeBandHigh = "envelope_band_high", hasOwnInstructions = "has_own_instructions"
         case imageUrls = "image_urls"
@@ -335,6 +342,37 @@ public struct MeasurementPoint: Codable, Sendable {
         self.hasOwnInstructions = (try? c.decode(Bool.self, forKey: .hasOwnInstructions)) ?? false
         self.bodySegment = (try? c.decodeIfPresent(Int.self, forKey: .bodySegment)) ?? nil
         self.bodyAngle = (try? c.decodeIfPresent(Int.self, forKey: .bodyAngle)) ?? nil
+        self.layoutColor = (try? c.decodeIfPresent(Int.self, forKey: .layoutColor)) ?? nil
+        self.crossedLimit = (try? c.decodeIfPresent(CrossedLimit.self, forKey: .crossedLimit)) ?? nil
+    }
+}
+
+/// The alarm limit a reading is past, stated by the server (D-064): the outermost limit of a plain
+/// threshold rule on its own metric. `value` and `limit` are in the native `unit` (like `data`);
+/// `displayValue` and `displayLimit` in the viewer's `displayUnit`.
+public struct CrossedLimit: Codable, Sendable, Equatable {
+    public let key: String
+    public let value: Double
+    public let limit: Double
+    public let unit: String
+    public let displayValue: Double
+    public let displayLimit: Double
+    public let displayUnit: String
+
+    enum CodingKeys: String, CodingKey {
+        case key, value, limit, unit
+        case displayValue = "display_value", displayLimit = "display_limit", displayUnit = "display_unit"
+    }
+
+    public init(key: String, value: Double, limit: Double, unit: String,
+                displayValue: Double, displayLimit: Double, displayUnit: String) {
+        self.key = key
+        self.value = value
+        self.limit = limit
+        self.unit = unit
+        self.displayValue = displayValue
+        self.displayLimit = displayLimit
+        self.displayUnit = displayUnit
     }
 }
 
@@ -397,9 +435,12 @@ public struct Measurement: Codable, Sendable {
     public let createdAt: String
     public let fileUrl: String?
     public let externalId: String?
+    /// The limit this reading is past; nil when it is past none, and on older servers.
+    public let crossedLimit: CrossedLimit?
 
     enum CodingKeys: String, CodingKey {
         case uuid, data, status, notes
+        case crossedLimit = "crossed_limit"
         case measurementPointId = "measurement_point_id"
         case pointSequence = "point_sequence"
         case createdAt = "created_at"
@@ -418,6 +459,7 @@ public struct Measurement: Codable, Sendable {
         self.createdAt = try c.decode(String.self, forKey: .createdAt)
         self.fileUrl = try c.decodeIfPresent(String.self, forKey: .fileUrl)
         self.externalId = try c.decodeIfPresent(String.self, forKey: .externalId)
+        self.crossedLimit = (try? c.decodeIfPresent(CrossedLimit.self, forKey: .crossedLimit)) ?? nil
     }
 }
 
