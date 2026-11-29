@@ -192,8 +192,8 @@ class MeasurementPoint:
     has_own_instructions: bool = False
     body_segment: int | None = None  # 0-based index into the asset's body_segments
     body_angle: int | None = None  # degrees around the shaft; 500 = axial
-    # 0-9: the point's colour on its asset's layout (the website's dot/swatch); None off the layout
-    # (not vibration/ultrasound, or a non-rotating asset) and on older servers.
+    # 0-9: a vibration/ultrasound point's swatch colour (the website's, and its layout dot's where the
+    # asset has a layout: see Asset.body_segments), on every asset. None for other types and on older servers.
     layout_color: int | None = None
     # {"key", "value", "limit", "unit", "display_value", "display_limit", "display_unit"}: the limit the
     # reading the point page shows is past. Set by `get` only; None in lists, when normal, and on older servers.

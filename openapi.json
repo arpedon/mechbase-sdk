@@ -16726,17 +16726,17 @@
             "type": "number"
           },
           "unit": {
-            "description": "The native unit, the one `data` is in.",
+            "description": "The native unit, the one `data` is in (unlike `display_units`' `unit`, which is the viewer's).",
             "title": "Unit",
             "type": "string"
           },
           "display_value": {
-            "description": "`value` in `display_unit`.",
+            "description": "`value` in `display_unit`, unrounded: format it for display.",
             "title": "Display Value",
             "type": "number"
           },
           "display_limit": {
-            "description": "`limit` in `display_unit`.",
+            "description": "`limit` in `display_unit`, unrounded: format it for display.",
             "title": "Display Limit",
             "type": "number"
           },
@@ -16984,7 +16984,7 @@
                 "type": "null"
               }
             ],
-            "description": "0-9: the point's colour on its asset's layout, the website's dot and swatch colour. Null for a point not drawn on a layout (not vibration/ultrasound) or an asset with none.",
+            "description": "0-9: a vibration or ultrasound point's swatch colour, the website's (and, where the asset has a layout, its dot's): set on every asset, whatever its equipment type; `body_segments` says whether a layout exists. Null for other types (thermography groups' per-group swatch colours are not exposed).",
             "title": "Layout Color"
           },
           "crossed_limit": {
@@ -16996,7 +16996,7 @@
                 "type": "null"
               }
             ],
-            "description": "The limit the reading the point page shows is past (its latest; while the machine is stopped, the last running one). Set by GET one point only: null in lists and write responses."
+            "description": "The limit past which the reading the website's point header shows is: its latest, but while the machine is stopped the last running one, which may not be the newest reading. Show it beside `crossed_limit.value`, not beside the newest reading. Set by GET one point only: null in lists and write responses."
           }
         },
         "required": [

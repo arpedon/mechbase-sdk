@@ -175,12 +175,13 @@ data class MeasurementPoint(
     /** Degrees around the shaft; 500 means axial. Null when not placed. */
     @SerialName("body_angle") val bodyAngle: Int? = null,
     /**
-     * 0-9: the point's colour on its asset's layout (the website's dot and swatch). Null off the layout
-     * (not vibration/ultrasound, or a non-rotating asset) and on older servers.
+     * 0-9: a vibration/ultrasound point's swatch colour (the website's, and its layout dot's where the
+     * asset has a layout: see [Asset.bodySegments]), on every asset. Null for other types and on older servers.
      */
     @SerialName("layout_color") val layoutColor: Int? = null,
     /**
-     * The limit the reading the point page shows is past (its latest; while stopped, the last running one).
+     * The limit the reading the point header shows is past (its latest; while stopped, the last running one,
+     * which may not be the newest): show it beside [CrossedLimit.value], not the newest reading.
      * Set by [MeasurementPoints.get] only: null in lists and write responses, when normal, and on older servers.
      */
     @SerialName("crossed_limit") val crossedLimit: CrossedLimit? = null,
