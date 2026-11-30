@@ -187,6 +187,10 @@ def test_zone_guest_view_asset_type_omitted_vs_null_checklist(client):
     assert json.loads(a.calls.last.request.content) == {"asset_type": None}
     inst.assets.update(1, asset_type="QB-STD")
     assert json.loads(a.calls.last.request.content) == {"asset_type": "QB-STD"}
+    assert inst.assets.update(1, fed_from=7).fed_from is None  # the canned ASSET has no fed_from
+    assert json.loads(a.calls.last.request.content) == {"fed_from": 7}
+    inst.assets.update(1, fed_from=None)
+    assert json.loads(a.calls.last.request.content) == {"fed_from": None}
     assert inst.assets.ensure_checklist(1) == {"route_uuid": "r", "created": True} and cl.called
 
 
@@ -357,3 +361,21 @@ def test_asset_type_code_is_escaped(client):
     assert route.called and route.calls.last.request.url.raw_path == b"/api/installations/7/asset-types/QB%23old"
     with pytest.raises(ValueError):
         client.for_installation(7).asset_types.get("")
+
+
+@respx.mock
+def test_busy_server_retried_for_reads_only():
+    waits, told = [], []
+    c = Mechbase(token="tok", base_url=BASE, on_wait=lambda status, s: told.append((status, s)))
+    c._http._sleep = waits.append
+    get = respx.get(f"{BASE}/x").mock(side_effect=[
+        httpx.Response(503), httpx.Response(502, headers={"Retry-After": "3"}), httpx.Response(200, json={"ok": 1})])
+    assert c._http.request("GET", "/x") == {"ok": 1}
+    assert get.call_count == 3 and waits == [0.5, 3.0] and told == [(503, 0.5), (502, 3.0)]
+    respx.get(f"{BASE}/y").mock(return_value=httpx.Response(504))
+    with pytest.raises(MechbaseError):
+        c._http.request("GET", "/y")  # 1 + 2 retries, then the error
+    post = respx.post(f"{BASE}/x").mock(return_value=httpx.Response(503))
+    with pytest.raises(MechbaseError):
+        c._http.request("POST", "/x")
+    assert post.call_count == 1

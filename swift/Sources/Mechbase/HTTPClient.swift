@@ -3,8 +3,9 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Internal HTTP transport. Actor-isolated so it is safe to share across tasks.
-actor HTTPClient {
+/// Internal HTTP transport. Immutable, so it is shared across tasks without an actor: responses
+/// decode in parallel instead of queueing behind one another.
+final class HTTPClient: Sendable {
     let baseURL: URL
     let token: String
     let session: URLSession
@@ -33,7 +34,7 @@ actor HTTPClient {
     private static let queryValueAllowed = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 
-    nonisolated func url(path: String, query: [URLQueryItem] = [], stripEmpty: Bool = true) -> URL {
+    func url(path: String, query: [URLQueryItem] = [], stripEmpty: Bool = true) -> URL {
         // Preserve trailing slashes by hand-building the string — URLComponents
         // will silently strip them when round-tripping `path`.
         var base = baseURL.absoluteString
@@ -52,13 +53,15 @@ actor HTTPClient {
         return URL(string: combined) ?? baseURL
     }
 
-    private func makeRequest(_ method: String, _ url: URL) -> URLRequest {
+    func makeRequest(_ method: String, _ url: URL) -> URLRequest {
         var req = URLRequest(url: url)
         req.httpMethod = method
         // Empty token: the unauthenticated sign-in calls (``MechbaseAuth``).
         if !token.isEmpty { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         req.setValue("mechbase-swift/0.4", forHTTPHeaderField: "User-Agent")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
+        // The server's day windows ("today", the 7-day strip) follow the caller's zone.
+        req.setValue(TimeZone.current.identifier, forHTTPHeaderField: "X-Timezone")
         return req
     }
 
@@ -120,6 +123,9 @@ actor HTTPClient {
         let boundary = "----MechbaseSwiftBoundary\(UUID().uuidString)"
         var req = makeRequest("POST", url(path: path))
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        // An upload on a slow link, and the server working on the file after it, go quiet for longer
+        // than a read does: don't give up on it after the session's short idle timeout.
+        req.timeoutInterval = max(req.timeoutInterval, 120)
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         req.httpBody = Self.buildMultipart(boundary: boundary, fields: fields, files: files)
         return try await send(req)
@@ -151,42 +157,61 @@ actor HTTPClient {
 
     // MARK: - Send + decode
 
+    /// Delays before a GET is tried again after a 502/503/504 (a deploy or proxy blip).
+    static let gatewayRetryDelays: [Duration] = [.milliseconds(500), .milliseconds(1500)]
+
     private func send<T: Decodable>(_ req: URLRequest) async throws -> T {
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await session.data(for: req)
-        } catch {
-            throw MechbaseError.transport(error)
-        }
-        guard let http = response as? HTTPURLResponse else {
-            throw MechbaseError.server(0, "no http response")
-        }
-        let status = http.statusCode
-        if (200..<300).contains(status) {
-            if T.self == RawData.self {
-                // swiftlint:disable:next force_cast
-                return RawData(data: data) as! T
-            }
-            if T.self == EmptyResponse.self {
-                // swiftlint:disable:next force_cast
-                return EmptyResponse() as! T
-            }
+        var attempt = 0
+        while true {
+            let data: Data
+            let response: URLResponse
             do {
-                return try decoder.decode(T.self, from: data)
+                (data, response) = try await session.data(for: req)
             } catch {
                 throw MechbaseError.transport(error)
             }
+            guard let http = response as? HTTPURLResponse else {
+                throw MechbaseError.server(0, "no http response")
+            }
+            let status = http.statusCode
+            if (200..<300).contains(status) {
+                if T.self == RawData.self {
+                    // swiftlint:disable:next force_cast
+                    return RawData(data: data) as! T
+                }
+                if T.self == EmptyResponse.self {
+                    // swiftlint:disable:next force_cast
+                    return EmptyResponse() as! T
+                }
+                do {
+                    return try decoder.decode(T.self, from: data)
+                } catch {
+                    throw MechbaseError.transport(error)
+                }
+            }
+            // Only a GET is safe to repeat: a write may have reached the server.
+            if req.httpMethod == "GET", [502, 503, 504].contains(status), attempt < Self.gatewayRetryDelays.count {
+                try await Task.sleep(for: Self.gatewayRetryDelays[attempt])
+                attempt += 1
+                continue
+            }
+            throw Self.mapError(status: status, data: data, retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
         }
+    }
+
+    /// The SDK error for a non-2xx response.
+    static func mapError(status: Int, data: Data, retryAfter: String? = nil) -> MechbaseError {
         let detail = Self.extractDetail(data) ?? ""
         let message = "\(status) \(detail)"
         switch status {
-        case 401, 403: throw MechbaseError.auth(message)
-        case 404: throw MechbaseError.notFound(message)
-        case 409: throw MechbaseError.conflict(message, body: data)
-        case 413: throw MechbaseError.tooLarge(message)
-        case 422: throw MechbaseError.validation(message)
-        default: throw MechbaseError.server(status, message)
+        case 401, 403: return .auth(message)
+        case 404: return .notFound(message)
+        case 409: return .conflict(message, body: data)
+        case 413: return .tooLarge(message)
+        case 422: return .validation(message)
+        // Only a sane wait: a proxy's `inf` or `1e30` would trap an app that rounds it to an Int.
+        case 429: return .rateLimited(message, retryAfter: retryAfter.flatMap(TimeInterval.init).flatMap { (0...86_400).contains($0) ? $0 : nil })
+        default: return .server(status, message)
         }
     }
 
@@ -194,7 +219,16 @@ actor HTTPClient {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return String(data: data, encoding: .utf8)
         }
-        return (obj["detail"] ?? obj["error"]) as? String
+        let detail = obj["detail"] ?? obj["error"]
+        // The API's own request validation answers a list: [{"loc": ["body", "payload", "name"], "msg": "…"}].
+        if let items = detail as? [[String: Any]] {
+            return items.compactMap { item in
+                guard let msg = item["msg"] as? String else { return nil }
+                let field = (item["loc"] as? [Any])?.last.map { "\($0): " } ?? ""
+                return field + msg
+            }.joined(separator: "; ")
+        }
+        return detail as? String
     }
 }
 

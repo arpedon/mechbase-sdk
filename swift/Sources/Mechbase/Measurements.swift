@@ -187,7 +187,7 @@ public extension Measurements {
                       pageSize: Int = 100) -> AsyncThrowingStream<Measurement, Error> {
         let scope = self.scope
         return AsyncThrowingStream { continuation in
-            Task {
+            let task = Task {
                 var cursor: String? = ""
                 do {
                     while !Task.isCancelled {
@@ -209,6 +209,8 @@ public extension Measurements {
                     continuation.finish(throwing: error)
                 }
             }
+            // A caller that stops reading stops the paging too.
+            continuation.onTermination = { _ in task.cancel() }
         }
     }
 }

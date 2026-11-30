@@ -81,6 +81,19 @@ class PhotoUploadTest {
         assertEquals(emptyList<String>(), point.imageUrls)
     }
 
+    @Test fun machine_layout_decodes_and_defaults_on_older_servers() {
+        val asset = SDK_JSON.decodeFromString(Asset.serializer(), """{"uuid":"a","name":"P","status":1,"body_segments":["NDE","DE"]}""")
+        val point = SDK_JSON.decodeFromString(
+            MeasurementPoint.serializer(),
+            """{"uuid":"p","name":"DE","status":1,"body_segment":1,"body_angle":90}""",
+        )
+        assertEquals(listOf("NDE", "DE"), asset.bodySegments)
+        assertEquals(1 to 90, point.bodySegment to point.bodyAngle)
+        val old = SDK_JSON.decodeFromString(MeasurementPoint.serializer(), """{"uuid":"p","name":"DE","status":1}""")
+        assertEquals(emptyList<String>(), SDK_JSON.decodeFromString(Asset.serializer(), """{"uuid":"a","name":"P","status":1}""").bodySegments)
+        assertEquals(null to null, old.bodySegment to old.bodyAngle)
+    }
+
     @Test fun photos_decode_and_default_empty() {
         val asset = SDK_JSON.decodeFromString(
             Asset.serializer(),
