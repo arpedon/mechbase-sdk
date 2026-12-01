@@ -15,10 +15,19 @@ final class RouteHistoryTests: ParityTestCase {
         XCTAssertEqual(resp?.photos.first?.kind, "s")
         XCTAssertEqual(resp?.reading?.pointSequence, 2)
         XCTAssertEqual(r.route.section?.name, "s")
+        XCTAssertTrue(r.canChangeAnswers)
+        XCTAssertEqual(resp?.reading?.correctable, true)
         reply("ExecutionReportOut", nulls: true)
         let n = try await inst.routes.report(executionUUID: u2)
         XCTAssertNil(n.execution.executedBy)
         XCTAssertNil(n.execution.maxStatus)
+        XCTAssertFalse(n.canChangeAnswers, "an older server sends no can_change_answers: false")
+    }
+
+    func testReadingWithoutCorrectableIsNotCorrectable() throws {
+        let text = #"{"uuid":"\#(u1)","point_id":null,"point_sequence":null,"status":1,"data":{"value":4},"notes":"","created_at":"2026-11-27T10:00:00Z"}"#
+        let reading = try JSONDecoder().decode(LinkedReading.self, from: Data(text.utf8))
+        XCTAssertFalse(reading.correctable)
     }
 
     func testResponseNotesNonConformitiesSurvey() async throws {
@@ -61,6 +70,27 @@ final class RouteHistoryTests: ParityTestCase {
         XCTAssertEqual(method, "PATCH")
         XCTAssertEqual(url, "\(base)/executions/\(u1)/amend/\(u2)/notes")
         XCTAssertNil(header("X-Idempotency-Key"))
+    }
+
+    func testChangeAnswer() async throws {
+        let exec = inst.routes.execution(uuid: u1)
+        reply("ItemResponseOut")
+        _ = try await exec.changeAnswer(itemUUID: u2, data: .object(["passed": .bool(false), "severity": .string("minor")]))
+        XCTAssertEqual(method, "PATCH")
+        XCTAssertEqual(url, "\(base)/executions/\(u1)/amend/\(u2)/answer")
+        XCTAssertNil(header("X-Idempotency-Key"))
+        let sent = json["data"] as? [String: Any]
+        XCTAssertEqual(sent?["passed"] as? Bool, false)
+        XCTAssertEqual(sent?["severity"] as? String, "minor")
+        XCTAssertNil(json["notes"], "a change sends the answer only; notes have their own call")
+        ParityMock.reset(status: 422, reply: #"{"detail":"This reading's values come from its data file."}"#)
+        await expectError({ _ = try await exec.changeAnswer(itemUUID: self.u2, data: .object(["value": .double(4.2)])) }) {
+            if case .validation = $0 { return true }; return false
+        }
+        ParityMock.reset(status: 403, reply: #"{"detail":"Only staff can change a recorded result."}"#)
+        await expectError({ _ = try await exec.changeAnswer(itemUUID: self.u2, data: .object(["value": .double(1)])) }) {
+            if case .auth = $0 { return true }; return false
+        }
     }
 
     func testAmendPhotosAndReading() async throws {

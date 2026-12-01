@@ -88,6 +88,18 @@ extension Execution {
                                       headers: idempotency(idempotencyKey), as: ItemResponse.self)
     }
 
+    private struct ChangeBody: Encodable { let data: JSONValue }
+
+    /// Change the recorded result of an answered check (staff only: ``ExecutionReport/canChangeAnswers``), in
+    /// the answer's `data` shape: `{"passed": false, "severity": "minor"}`, `{"value": 4.2}`, or
+    /// `{"results": [{"passed": true}, …]}` by step index. A measurement check takes `{"value": x}` and corrects
+    /// its reading in place (only when ``LinkedReading/correctable``). The same data again is a no-op, so a retry
+    /// is safe. 403 for anyone but staff; 422 when the check isn't answered or the reading can't be corrected.
+    public func changeAnswer(itemUUID: String, data: JSONValue) async throws -> ItemResponse {
+        try await scope.http.patchJSON(try amendPath(itemUUID, "/answer"), body: ChangeBody(data: data),
+                                       as: ItemResponse.self)
+    }
+
     /// Replace a check's notes; the previous text stays in the run's amendment log.
     public func amendNotes(itemUUID: String, notes: String) async throws -> ItemResponse {
         try await scope.http.patchJSON(try amendPath(itemUUID, "/notes"), body: NotesBody(notes: notes),
@@ -149,14 +161,28 @@ public struct ExecutionSummary: Codable, Sendable {
 public struct ExecutionReport: Codable, Sendable {
     public let execution: ExecutionSummary
     public let route: Route
+    /// The caller may amend this run (completed, and staff or the runner).
     public let canAmend: Bool
+    /// The caller may also change answered checks' results (staff, on a completed run); false on older servers.
+    public let canChangeAnswers: Bool
     public let totals: ReportTotals
     public let groups: [ReportGroup]
     public let missing: [ReportCheck]
     public let exceptions: [ReportException]
     enum CodingKeys: String, CodingKey {
         case execution, route, totals, groups, missing, exceptions
-        case canAmend = "can_amend"
+        case canAmend = "can_amend", canChangeAnswers = "can_change_answers"
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.execution = try c.decode(ExecutionSummary.self, forKey: .execution)
+        self.route = try c.decode(Route.self, forKey: .route)
+        self.canAmend = try c.decode(Bool.self, forKey: .canAmend)
+        self.canChangeAnswers = try c.decodeIfPresent(Bool.self, forKey: .canChangeAnswers) ?? false
+        self.totals = try c.decode(ReportTotals.self, forKey: .totals)
+        self.groups = try c.decode([ReportGroup].self, forKey: .groups)
+        self.missing = try c.decode([ReportCheck].self, forKey: .missing)
+        self.exceptions = try c.decode([ReportException].self, forKey: .exceptions)
     }
 }
 
@@ -248,9 +274,24 @@ public struct LinkedReading: Codable, Sendable {
     public let data: JSONValue
     public let notes: String
     public let createdAt: String
+    /// Its main value is a typed number staff can correct in place (``Execution/changeAnswer(itemUUID:data:)``
+    /// with `{"value": x}`); false for derived readings (thermography, tachometer, production, state, anything
+    /// computed from a file or signal) and on older servers.
+    public let correctable: Bool
     enum CodingKeys: String, CodingKey {
-        case uuid, status, data, notes
+        case uuid, status, data, notes, correctable
         case pointId = "point_id", pointSequence = "point_sequence", createdAt = "created_at"
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.uuid = try c.decode(String.self, forKey: .uuid)
+        self.pointId = try c.decodeIfPresent(Int.self, forKey: .pointId)
+        self.pointSequence = try c.decodeIfPresent(Int.self, forKey: .pointSequence)
+        self.status = try c.decode(Int.self, forKey: .status)
+        self.data = try c.decode(JSONValue.self, forKey: .data)
+        self.notes = try c.decode(String.self, forKey: .notes)
+        self.createdAt = try c.decode(String.self, forKey: .createdAt)
+        self.correctable = try c.decodeIfPresent(Bool.self, forKey: .correctable) ?? false
     }
 }
 
