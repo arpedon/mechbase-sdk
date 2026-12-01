@@ -32,7 +32,10 @@ data class ExecutionsPage(
     val offset: Int = 0,
 )
 
-/** The run report: answered checks by stop, [missing] unanswered checks, non-conformities worst first. [canAmend]: staff or the runner, on a completed run. */
+/**
+ * The run report: answered checks by stop, [missing] unanswered checks, non-conformities worst first. [canAmend]: staff or the runner, on a
+ * completed run. [canChangeAnswers]: staff on a completed run ([Execution.amendChangeAnswer]); false from older servers.
+ */
 @Serializable
 data class ExecutionReport(
     val execution: ExecutionSummary,
@@ -42,6 +45,7 @@ data class ExecutionReport(
     val groups: List<ReportGroup> = emptyList(),
     val missing: List<ReportCheck> = emptyList(),
     val exceptions: List<ReportNonConformity> = emptyList(),
+    @SerialName("can_change_answers") val canChangeAnswers: Boolean = false,
 )
 
 @Serializable
@@ -117,6 +121,8 @@ data class ReportReading(
     val data: JsonObject = JsonObject(emptyMap()),
     val notes: String = "",
     @SerialName("created_at") val createdAt: String = "",
+    /** Its main value is a typed number staff can correct in place ([Execution.amendChangeAnswer] `{"value": x}`); false from older servers. */
+    val correctable: Boolean = false,
 )
 
 /** A non-Normal answer in the report. */
