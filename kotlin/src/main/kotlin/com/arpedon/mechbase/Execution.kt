@@ -117,6 +117,15 @@ class Execution internal constructor(
         idempotency(idempotencyKey),
     )
 
+    /**
+     * Change an answered check's recorded result (staff only: [ExecutionReport.canChangeAnswers]). [data] has
+     * the answer's shape: pass_fail `{"passed", "severity"?}`, numerical `{"value"}`, multi_check
+     * `{"results": [{"passed", "severity"?}, ...]}` by step index; a measurement check takes `{"value"}` and
+     * corrects its reading in place (only when [ReportReading.correctable]). 403 when not staff, 422 when invalid.
+     */
+    suspend fun amendChangeAnswer(itemUuid: String, data: Map<String, Any?>): ItemResponse =
+        http.sendJson("PATCH", amend(itemUuid, "/answer"), buildJsonObject { put("data", data.toJsonObject()) }, null, ItemResponse.serializer())
+
     /** Replace a check's notes; the old text stays in the run's amendment log. */
     suspend fun amendNotes(itemUuid: String, notes: String): ItemResponse =
         http.sendJson("PATCH", amend(itemUuid, "/notes"), buildJsonObject { put("notes", notes) }, null, ItemResponse.serializer())

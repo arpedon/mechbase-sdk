@@ -5347,6 +5347,105 @@
         ]
       }
     },
+    "/api/installations/{installation_id}/measurement-points/{point_id}/measurements/{point_sequence}/value": {
+      "patch": {
+        "operationId": "api_measurements_router_correct_measurement_value",
+        "summary": "Correct a reading's value",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "point_id",
+            "schema": {
+              "title": "Point Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "point_sequence",
+            "schema": {
+              "title": "Point Sequence",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Staff only (`user.is_staff` on /me), whoever recorded the reading. Replaces the main value (vel_10hz for vibration, rms for ultrasound, value otherwise) and re-checks the state against the point's limits; the previous value stays in meta_data.corrections. 422 for readings whose values are derived: thermography, tachometer, production and state points, and readings computed from a waveform or data file.",
+        "tags": [
+          "measurements"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementValueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/installations/{installation_id}/measurements/{measurement_uuid}/files/": {
       "post": {
         "operationId": "api_measurements_router_upload_measurement_file",
@@ -7365,6 +7464,105 @@
           }
         },
         "description": "Only an unanswered check of a completed run. Send `X-Idempotency-Key`: a retry returns the answer it made.",
+        "tags": [
+          "routes"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmendAnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "api_routes_router_amend_change_answer",
+        "summary": "Amend: change an answered check's result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "execution_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Execution Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "item_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Item Uuid",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemResponseOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Staff only, on anyone's run (`can_change_answers` on the report): replaces the pass/fail, value or step verdicts of an answered check, same `data` shape as the answer. A measurement check takes `{\"value\": x}` and corrects its reading in place (only when the report's `reading.correctable`). The previous answer stays in the run's amendment log.",
         "tags": [
           "routes"
         ],
@@ -18346,6 +18544,20 @@
         "title": "MeasurementNotesIn",
         "type": "object"
       },
+      "MeasurementValueIn": {
+        "description": "A corrected main value, in the point type's stored unit (the key the web form writes).",
+        "properties": {
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "MeasurementValueIn",
+        "type": "object"
+      },
       "HotspotsIn": {
         "description": "Body for the hotspot-edit PATCH endpoint. Full replacement: the list\ngiven replaces all stored hotspots, and ``[]`` clears them.",
         "properties": {
@@ -19399,6 +19611,11 @@
             "title": "Can Amend",
             "type": "boolean"
           },
+          "can_change_answers": {
+            "default": false,
+            "title": "Can Change Answers",
+            "type": "boolean"
+          },
           "totals": {
             "$ref": "#/components/schemas/ReportTotalsOut"
           },
@@ -19483,6 +19700,11 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "correctable": {
+            "default": false,
+            "title": "Correctable",
+            "type": "boolean"
           }
         },
         "required": [

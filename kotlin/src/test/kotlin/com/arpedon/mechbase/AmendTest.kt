@@ -35,7 +35,27 @@ class AmendTest : ApiTest() {
         assertEquals("thermogram", entry.response.photos.single().kind)
         assertNull(entry.response.reading!!.pointSequence)
         assertFalse(r.exceptions.single().resolved)
+        assertFalse("absent from an older server reads as false", r.canChangeAnswers)
+        assertFalse(entry.response.reading!!.correctable)
         assertFails<NotFoundException>(404) { exec.report() }
+        Unit
+    }
+
+    @Test fun amend_change_answer() = runBlocking {
+        reply(response)
+        exec.amendChangeAnswer(u2, mapOf("passed" to false, "severity" to "minor"))
+        val r = assertRequest(
+            "PATCH /api/installations/7/executions/$u1/amend/$u2/answer",
+            """{"data":{"passed":false,"severity":"minor"}}""",
+        )
+        assertNull(r.getHeader("X-Idempotency-Key"))
+
+        reply(response)
+        exec.amendChangeAnswer(u2, mapOf("value" to 41.5))
+        assertRequest("PATCH /api/installations/7/executions/$u1/amend/$u2/answer", """{"data":{"value":41.5}}""")
+
+        assertFails<AuthException>(403) { exec.amendChangeAnswer(u2, mapOf("passed" to true)) }
+        assertFails<ValidationException>(422) { exec.amendChangeAnswer(u2, mapOf("value" to 1)) }
         Unit
     }
 
