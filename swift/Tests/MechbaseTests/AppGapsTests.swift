@@ -67,13 +67,16 @@ final class AppGapsTests: ParityTestCase {
         let docs = try await inst.documents.list(assetId: 1)
         XCTAssertEqual(docs.map(\.inherited), [true, false])
 
-        ParityMock.reset(reply: #"{"uuid":"\#(u1)","asset_id":1,"name":"P","section_id":1,"zone_id":null,"status":1,"running":"on","running_since":"2026-11-27T10:00:00Z"}"#)
+        ParityMock.reset(reply: #"{"uuid":"\#(u1)","asset_id":1,"name":"P","section_id":1,"zone_id":null,"status":1,"running":"on","running_since":"2026-11-27T10:00:00Z","checks":"passed","checks_at":"2026-12-01T09:00:00Z"}"#)
         let a = try await inst.assets.get(id: 1)
+        XCTAssertEqual(a.checks, "passed")
+        XCTAssertEqual(a.checksAt, "2026-12-01T09:00:00Z")
         XCTAssertEqual(a.running, "on")
         XCTAssertEqual(a.runningSince, "2026-11-27T10:00:00Z")
         ParityMock.reset(reply: #"{"uuid":"\#(u1)","asset_id":1,"name":"P","section_id":1,"zone_id":null,"status":1}"#)
         let untracked = try await inst.assets.get(id: 1)
         XCTAssertNil(untracked.running)
+        XCTAssertNil(untracked.checks)
     }
 
     func testActivityTriggerAndKind() async throws {

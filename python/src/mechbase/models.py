@@ -126,6 +126,10 @@ class Asset:
     # Production-tracked assets only: "on" / "off" from the latest run, "stale" when its last ping is too old.
     running: str | None = None
     running_since: str | None = None  # when that run began
+    # Typed assets only: the asset's checks state, as the website shows it: "not_started", "running",
+    # "failed", "incomplete", "fixed" or "passed"; checks_at is its date.
+    checks: str | None = None
+    checks_at: str | None = None
     # Machine-layout parts, left to right (e.g. "NDE", "DE"); [] = no layout (and on older servers).
     body_segments: list[str] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
@@ -148,6 +152,8 @@ class Asset:
             photos=[Photo.from_dict(p) for p in d.pop("photos", None) or []],
             running=d.pop("running", None),
             running_since=d.pop("running_since", None),
+            checks=d.pop("checks", None),
+            checks_at=d.pop("checks_at", None),
             body_segments=d.pop("body_segments", None) or [],
             extra=d,
         )

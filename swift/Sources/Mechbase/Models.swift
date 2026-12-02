@@ -210,11 +210,17 @@ public struct Asset: Codable, Sendable {
     public let running: String?
     /// When that run began (ISO 8601).
     public let runningSince: String?
+    /// Typed assets only: the state of the asset's checks, as the website shows it: "not_started",
+    /// "running", "failed", "incomplete", "fixed" or "passed"; nil otherwise (and on older servers).
+    public let checks: String?
+    /// That state's date (run start, completion or last fix; ISO 8601).
+    public let checksAt: String?
     /// Machine-layout parts, left to right (e.g. "NDE", "DE"); `[]` = no layout (and on older servers).
     public let bodySegments: [String]
 
     enum CodingKeys: String, CodingKey {
-        case uuid, name, status, photos, running
+        case uuid, name, status, photos, running, checks
+        case checksAt = "checks_at"
         case runningSince = "running_since"
         case bodySegments = "body_segments"
         case assetType = "asset_type"
@@ -245,6 +251,8 @@ public struct Asset: Codable, Sendable {
         self.fedFrom = (try? c.decodeIfPresent(Int.self, forKey: .fedFrom)) ?? nil
         self.running = (try? c.decodeIfPresent(String.self, forKey: .running)) ?? nil
         self.runningSince = (try? c.decodeIfPresent(String.self, forKey: .runningSince)) ?? nil
+        self.checks = (try? c.decodeIfPresent(String.self, forKey: .checks)) ?? nil
+        self.checksAt = (try? c.decodeIfPresent(String.self, forKey: .checksAt)) ?? nil
         self.bodySegments = (try? c.decode([String].self, forKey: .bodySegments)) ?? []
     }
 }

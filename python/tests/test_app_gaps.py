@@ -78,12 +78,15 @@ def test_documents_inherited_and_asset_production_state(inst):
         {"uuid": "a", "inherited": False}, {"uuid": "b", "inherited": True}]))
     assert [d["inherited"] for d in inst.documents.list(1)] == [False, True]
     asset = {"uuid": "x", "asset_id": 1, "name": "P", "section_id": 1, "zone_id": None, "status": 1,
-             "running": "on", "running_since": "2026-11-27T10:00:00Z"}
+             "running": "on", "running_since": "2026-11-27T10:00:00Z",
+             "checks": "passed", "checks_at": "2026-12-01T09:00:00Z"}
     respx.get(f"{I}/assets/1").mock(side_effect=[httpx.Response(200, json=asset), httpx.Response(200, json={
-        k: v for k, v in asset.items() if not k.startswith("running")})])
+        k: v for k, v in asset.items() if not k.startswith(("running", "checks"))})])
     a = inst.assets.get(1)
     assert (a.running, a.running_since) == ("on", "2026-11-27T10:00:00Z") and "running" not in a.extra
-    assert inst.assets.get(1).running is None
+    assert (a.checks, a.checks_at) == ("passed", "2026-12-01T09:00:00Z") and "checks" not in a.extra
+    older = inst.assets.get(1)
+    assert older.running is None and older.checks is None
 
 
 @respx.mock
