@@ -8,8 +8,8 @@ plugins {
 }
 
 group = "com.arpedon"
-version = "0.3.1"
-// Local builds only (`publishToMavenLocal -PsdkVersion=0.3.1-SNAPSHOT`); CI's tag check reads the line above.
+version = "0.3.2"
+// Local builds only (`publishToMavenLocal -PsdkVersion=0.3.2-SNAPSHOT`); CI's tag check reads the line above.
 // A dedicated name, so a stray `version=` in ~/.gradle/gradle.properties can't change the artifact.
 providers.gradleProperty("sdkVersion").orNull?.let { version = it }
 
