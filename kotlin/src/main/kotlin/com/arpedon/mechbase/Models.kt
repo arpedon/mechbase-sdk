@@ -128,6 +128,13 @@ data class Asset(
     val running: String? = null,
     /** When that run began (ISO 8601). */
     @SerialName("running_since") val runningSince: String? = null,
+    /**
+     * Typed assets only: the state of the asset's checks, as the website shows it: "not_started", "running",
+     * "failed", "incomplete", "fixed" or "passed"; null otherwise (and on older servers).
+     */
+    val checks: String? = null,
+    /** That state's date (run start, completion or last fix; ISO 8601). */
+    @SerialName("checks_at") val checksAt: String? = null,
     /** Machine-layout parts, left to right (e.g. "NDE", "DE"); empty = no layout (and on older servers). */
     @SerialName("body_segments") val bodySegments: List<String> = emptyList(),
 )

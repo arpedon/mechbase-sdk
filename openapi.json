@@ -12701,7 +12701,7 @@
             }
           }
         },
-        "description": "acknowledged: a work order was raised; work_order_ref is required. closed: the work is done; work_order_ref is optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed) and never back. Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it.",
+        "description": "acknowledged: a work order was raised; work_order_ref is required. closed: the work is done; work_order_ref and closing_note are optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed) and never back. Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it.",
         "tags": [
           "findings"
         ],
@@ -16704,6 +16704,37 @@
             ],
             "title": "Running Since"
           },
+          "checks": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_started",
+                  "running",
+                  "failed",
+                  "incomplete",
+                  "fixed",
+                  "passed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks"
+          },
+          "checks_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checks At"
+          },
           "body_segments": {
             "default": [],
             "description": "Machine-layout parts, left to right (e.g. NDE, DE); empty: no layout (non-rotating: always).",
@@ -18756,6 +18787,34 @@
       },
       "RouteOut": {
         "properties": {
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due"
+          },
+          "overdue_days": {
+            "default": 0,
+            "title": "Overdue Days",
+            "type": "integer"
+          },
           "uuid": {
             "format": "uuid",
             "title": "Uuid",
@@ -18858,6 +18917,34 @@
       },
       "RouteDetail": {
         "properties": {
+          "interval_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
+          "next_due": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Due"
+          },
+          "overdue_days": {
+            "default": 0,
+            "title": "Overdue Days",
+            "type": "integer"
+          },
           "uuid": {
             "format": "uuid",
             "title": "Uuid",
@@ -19060,6 +19147,19 @@
             "title": "Description",
             "type": "string"
           },
+          "interval_days": {
+            "anyOf": [
+              {
+                "maximum": 366,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/RouteItemIn"
@@ -19185,6 +19285,19 @@
               }
             ],
             "title": "Description"
+          },
+          "interval_days": {
+            "anyOf": [
+              {
+                "maximum": 366,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interval Days"
           }
         },
         "title": "RoutePatchIn",
@@ -24625,6 +24738,11 @@
             ],
             "title": "Closed At"
           },
+          "closing_note": {
+            "default": "",
+            "title": "Closing Note",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -24938,7 +25056,7 @@
         "type": "object"
       },
       "FindingStatusIn": {
-        "description": "Move a finding on: ``acknowledged`` (a work order was raised; the ref is\nrequired) or ``closed`` (the work is done; a ref may be added).",
+        "description": "Move a finding on: ``acknowledged`` (a work order was raised; the ref is\nrequired) or ``closed`` (the work is done; a ref and a closing note may be\nadded).",
         "properties": {
           "status": {
             "enum": [
@@ -24959,6 +25077,18 @@
               }
             ],
             "title": "Work Order Ref"
+          },
+          "closing_note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closing Note"
           }
         },
         "required": [
@@ -27751,6 +27881,55 @@
         "title": "LastRunOut",
         "type": "object"
       },
+      "OverdueRouteOut": {
+        "description": "A scheduled route past due (#437); the overview lists them under Needs attention.",
+        "properties": {
+          "route_uuid": {
+            "format": "uuid",
+            "title": "Route Uuid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "interval_days": {
+            "title": "Interval Days",
+            "type": "integer"
+          },
+          "next_due": {
+            "format": "date",
+            "title": "Next Due",
+            "type": "string"
+          },
+          "overdue_days": {
+            "title": "Overdue Days",
+            "type": "integer"
+          },
+          "last_completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Completed At"
+          }
+        },
+        "required": [
+          "route_uuid",
+          "name",
+          "interval_days",
+          "next_due",
+          "overdue_days",
+          "last_completed_at"
+        ],
+        "title": "OverdueRouteOut",
+        "type": "object"
+      },
       "OverviewOut": {
         "properties": {
           "status_summary": {
@@ -27781,6 +27960,14 @@
           "attention_more_count": {
             "title": "Attention More Count",
             "type": "integer"
+          },
+          "overdue_routes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OverdueRouteOut"
+            },
+            "title": "Overdue Routes",
+            "type": "array"
           },
           "silent_count": {
             "title": "Silent Count",
