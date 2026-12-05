@@ -3272,7 +3272,7 @@
             }
           }
         },
-        "description": "The asset thread's comments, newest first, findings' notes included (`is_finding`). `body` is the sanitized rich-text HTML, `body_text` the same as plain text. `editable` says whether the caller wrote it, and so may change or delete it.",
+        "description": "The asset thread's comments, newest first, findings' notes included (`is_finding`). `body` is the sanitized rich-text HTML, `body_text` the same as plain text. `work_order_number` is set when the note is a work order (#572). `editable` says whether the caller wrote it, and so may change or delete it.",
         "tags": [
           "registry"
         ],
@@ -12701,7 +12701,7 @@
             }
           }
         },
-        "description": "acknowledged: a work order was raised; work_order_ref is required. closed: the work is done; work_order_ref and closing_note are optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed) and never back. Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it.",
+        "description": "acknowledged: a work order was raised in your CMMS; work_order_ref is required. closed: the work is done; work_order_ref and closing_note are optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed). Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it. A Mechbase work order raised from the finding acknowledges it by itself (work_order_number); if that work order is deleted or cancelled and no work_order_ref was given, the finding is open again.",
         "tags": [
           "findings"
         ],
@@ -13098,6 +13098,789 @@
         "tags": [
           "bearings"
         ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/": {
+      "get": {
+        "operationId": "api_workorders_router_list_work_orders",
+        "summary": "List work orders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "default": "active",
+              "enum": [
+                "active",
+                "open",
+                "in_progress",
+                "done",
+                "verified",
+                "cancelled",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "urgent",
+                    "normal",
+                    "planned"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "asset_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_WorkOrderOut_"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Active (open or in progress) by default, newest first. Pass ?since=<ISO-8601> to pull what changed, oldest change first; the watermark is inclusive, so dedupe on uuid. 404 when the installation does not have work orders on.",
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "api_workorders_router_create_work_order",
+        "summary": "Make a note a work order, or post one",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Send comment_id to make an existing note on an asset's thread a work order, or asset_id and body to post a new note and make it one. Our staff may raise on any note and set priority, assignee and due date; anyone else only on their own note, as a client request, and the details are ignored. 201 when a work order was opened. 200 when the note was added to one already open for the same cause (a repeat report) or was one already: the body is that work order.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/deleted/": {
+      "get": {
+        "operationId": "api_workorders_router_list_deleted_work_orders",
+        "summary": "List work orders deleted here",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_DeletedWorkOrderOut_"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "For the client's CMMS: work orders our staff deleted as raised by mistake, oldest deletion first. Pass ?since=<ISO-8601> to pull what was deleted since the last pull (inclusive; dedupe on uuid), and delete or cancel each cmms_ref on your side. A deleted work order is gone from every other endpoint; its number is never given again.",
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/{number}/": {
+      "get": {
+        "operationId": "api_workorders_router_get_work_order",
+        "summary": "Get one work order with its history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "api_workorders_router_update_work_order",
+        "summary": "Change a work order's details (staff)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Send only what changes. assignee_id and due_on may be sent as null to clear them.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "api_workorders_router_delete_work_order",
+        "summary": "Delete a work order raised by mistake (staff)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The note stays on the asset's thread as a plain note. Signed-off work (done, verified) is refused. The client's CMMS learns of it from /deleted/; an AIMMS task is set to the status mapped to deleted (else cancelled), never deleted.",
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/{number}/status/": {
+      "post": {
+        "operationId": "api_workorders_router_set_work_order_status",
+        "summary": "Move a work order on",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "open -> in_progress -> done -> verified; done or verified -> open reopens; open or in_progress -> cancelled calls it off, cancelled -> open reopens. Starting, signing off and cancelling (in_progress, done, cancelled) are our staff's; anyone on the installation may verify or reopen. A work order raised from a failed check follows the check's amendments: amended to a pass, an open one is cancelled; amended back to a fail, it reopens. Re-sending the current status is a no-op. allowed_moves on the work order says what the caller may send.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/{number}/cmms/": {
+      "post": {
+        "operationId": "api_workorders_router_set_work_order_cmms",
+        "summary": "Link a work order to the CMMS and report its status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "For the client's CMMS (a service token) or our staff. ref is the CMMS's own work order number; sending it again is a no-op, a new one replaces it. status, when sent, is the CMMS's status mapped to ours and is applied as is: the CMMS decides its own work, so the move need not be one our transition rules allow. status_text is the CMMS's own word for it. Every move is logged as the CMMS's (via_cmms) and is not sent back. A move made here shows on the next ?since= pull.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderCmmsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "BearerAuth": []
@@ -15749,6 +16532,111 @@
           }
         ]
       }
+    },
+    "/api/installations/{installation_id}/attachments/": {
+      "post": {
+        "operationId": "api_attachments_router_upload_attachment",
+        "summary": "Upload a file for a note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedAttachmentOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedAttachmentOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "An image (JPEG, PNG, HEIC, WebP; at most 10 MB) to put in a note's rich text: send `url` as an <img src>. `uuid` is client-minted: a retry with the same uuid by the same user returns the same file (200). 422 for a non-image or an oversize file.",
+        "tags": [
+          "attachments"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "format": "uuid",
+                    "title": "Uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "uuid"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -17780,6 +18668,18 @@
           "is_finding": {
             "title": "Is Finding",
             "type": "boolean"
+          },
+          "work_order_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The work order this note is (#572), when it is one: GET work-orders/{number}/.",
+            "title": "Work Order Number"
           },
           "editable": {
             "title": "Editable",
@@ -24714,6 +25614,17 @@
             "title": "Work Order Ref",
             "type": "string"
           },
+          "work_order_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Number"
+          },
           "acknowledged_at": {
             "anyOf": [
               {
@@ -25468,6 +26379,1018 @@
           }
         },
         "title": "BearingPatchIn",
+        "type": "object"
+      },
+      "WorkOrderListQuery": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "status": {
+            "default": "active",
+            "enum": [
+              "active",
+              "open",
+              "in_progress",
+              "done",
+              "verified",
+              "cancelled",
+              "all"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "urgent",
+                  "normal",
+                  "planned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          }
+        },
+        "title": "WorkOrderListQuery",
+        "type": "object"
+      },
+      "AttachmentOut": {
+        "properties": {
+          "url": {
+            "description": "Absolute URL.",
+            "title": "Url",
+            "type": "string"
+          },
+          "image": {
+            "title": "Image",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "image",
+          "name"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
+      "CursorPage_WorkOrderOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkOrderOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[WorkOrderOut]",
+        "type": "object"
+      },
+      "EvidenceOut": {
+        "properties": {
+          "point_id": {
+            "description": "The measurement point's id on its asset.",
+            "title": "Point Id",
+            "type": "integer"
+          },
+          "point_name": {
+            "title": "Point Name",
+            "type": "string"
+          },
+          "metric": {
+            "description": "The data key compared, e.g. vel_10hz.",
+            "title": "Metric",
+            "type": "string"
+          },
+          "metric_label": {
+            "title": "Metric Label",
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reading the work order was raised on."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first reading after the work was done; null until there is one."
+          },
+          "verdict": {
+            "description": "Once done: fixed (the after reading is good), not_fixed (still past a limit), waiting (no reading since). Empty while the work is not done.",
+            "enum": [
+              "",
+              "waiting",
+              "fixed",
+              "not_fixed"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "web_url": {
+            "title": "Web Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "point_id",
+          "point_name",
+          "metric",
+          "metric_label",
+          "verdict",
+          "web_url"
+        ],
+        "title": "EvidenceOut",
+        "type": "object"
+      },
+      "EvidenceReadingOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "point_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reading's number on its point.",
+            "title": "Point Sequence"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "good",
+              "elevated",
+              "minor",
+              "major"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The metric's value, in the point's native unit.",
+            "title": "Value"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The alarm limit it is past (before only), native unit.",
+            "title": "Limit"
+          },
+          "unit": {
+            "default": "",
+            "description": "The point's native unit for this metric.",
+            "title": "Unit",
+            "type": "string"
+          },
+          "display_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value in this viewer's preferred unit.",
+            "title": "Display Value"
+          },
+          "display_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The limit in this viewer's preferred unit.",
+            "title": "Display Limit"
+          },
+          "display_unit": {
+            "default": "",
+            "description": "This viewer's preferred unit (the native one when none is set).",
+            "title": "Display Unit",
+            "type": "string"
+          },
+          "display": {
+            "description": "Value and unit as people read it, in display_unit, e.g. \"7.1 mm/s\".",
+            "title": "Display",
+            "type": "string"
+          },
+          "level": {
+            "description": "minor or major: which limit; empty when none is past.",
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "recorded_at",
+          "status",
+          "display",
+          "level"
+        ],
+        "title": "EvidenceReadingOut",
+        "type": "object"
+      },
+      "WorkOrderEventOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "opened",
+              "reported_again",
+              "status",
+              "linked",
+              "check_amended",
+              "deleted"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "from_status": {
+            "title": "From Status",
+            "type": "string"
+          },
+          "to_status": {
+            "title": "To Status",
+            "type": "string"
+          },
+          "comment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The note that opened it or reported it again.",
+            "title": "Comment Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of whoever did it.",
+            "title": "Created By"
+          },
+          "note": {
+            "default": "",
+            "description": "For linked: the CMMS work order number. For check_amended and a status move the check caused: what changed (answer_changed, reading_corrected, reading_replaced, reading_added, answered, notes_edited, photos_added, photo_removed), or now_passes.",
+            "title": "Note",
+            "type": "string"
+          },
+          "via_cmms": {
+            "default": false,
+            "description": "The change was made in the CMMS and arrived here.",
+            "title": "Via Cmms",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "uuid",
+          "kind",
+          "from_status",
+          "to_status",
+          "created_at"
+        ],
+        "title": "WorkOrderEventOut",
+        "type": "object"
+      },
+      "WorkOrderOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "number": {
+            "description": "Per installation, from 1: the number people quote.",
+            "title": "Number",
+            "type": "integer"
+          },
+          "comment_id": {
+            "description": "The note on the asset's thread this work order is.",
+            "title": "Comment Id",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The note's first line.",
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "description": "The note's rich text, media URLs absolute.",
+            "title": "Body",
+            "type": "string"
+          },
+          "body_text": {
+            "description": "The note as plain text.",
+            "title": "Body Text",
+            "type": "string"
+          },
+          "attachments": {
+            "description": "Files and photos in the note, in order.",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "priority": {
+            "enum": [
+              "urgent",
+              "normal",
+              "planned"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "finding",
+              "check",
+              "request",
+              "planned"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "asset_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset External Id"
+          },
+          "asset_name": {
+            "title": "Asset Name",
+            "type": "string"
+          },
+          "discipline": {
+            "description": "The asset type's discipline, empty when the asset has no type.",
+            "title": "Discipline",
+            "type": "string"
+          },
+          "finding_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Uuid"
+          },
+          "item_response_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Response Uuid"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of the assignee.",
+            "title": "Assignee"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "under_warranty": {
+            "description": "The asset was under warranty when the work order was raised.",
+            "title": "Under Warranty",
+            "type": "boolean"
+          },
+          "supplier": {
+            "title": "Supplier",
+            "type": "string"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "evidence": {
+            "description": "The measurement points the note references, each with the reading it was raised on and, once done, the first reading since: whether the work held.",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "cmms": {
+            "description": "Where its twin lives: aimms (we raise and follow it), api (the client's CMMS, which pulls work orders and writes back), empty until linked.",
+            "enum": [
+              "",
+              "aimms",
+              "api"
+            ],
+            "title": "Cmms",
+            "type": "string"
+          },
+          "cmms_ref": {
+            "description": "Its number in the CMMS, empty until linked.",
+            "title": "Cmms Ref",
+            "type": "string"
+          },
+          "cmms_status": {
+            "description": "Its status as the CMMS last reported it, in the CMMS's words.",
+            "title": "Cmms Status",
+            "type": "string"
+          },
+          "cmms_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cmms Synced At"
+          },
+          "cmms_error": {
+            "description": "Why the last exchange with the CMMS failed; empty once one succeeds.",
+            "title": "Cmms Error",
+            "type": "string"
+          },
+          "allowed_moves": {
+            "description": "The statuses the caller may move this work order to.",
+            "items": {
+              "enum": [
+                "open",
+                "in_progress",
+                "done",
+                "verified",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Moves",
+            "type": "array"
+          },
+          "web_url": {
+            "title": "Web Url",
+            "type": "string"
+          },
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkOrderEventOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The history, oldest first. Detail only.",
+            "title": "Events"
+          }
+        },
+        "required": [
+          "uuid",
+          "number",
+          "comment_id",
+          "title",
+          "body",
+          "body_text",
+          "attachments",
+          "priority",
+          "status",
+          "source",
+          "asset_id",
+          "asset_external_id",
+          "asset_name",
+          "discipline",
+          "finding_uuid",
+          "item_response_uuid",
+          "assignee_id",
+          "due_on",
+          "overdue",
+          "under_warranty",
+          "supplier",
+          "done_at",
+          "verified_at",
+          "created_at",
+          "updated_at",
+          "created_by",
+          "evidence",
+          "cmms",
+          "cmms_ref",
+          "cmms_status",
+          "cmms_synced_at",
+          "cmms_error",
+          "allowed_moves",
+          "web_url"
+        ],
+        "title": "WorkOrderOut",
+        "type": "object"
+      },
+      "WorkOrderIn": {
+        "description": "Either ``comment_id`` (make an existing note a work order) or ``asset_id``\nand ``body`` (post a new note on the asset and make it one).",
+        "properties": {
+          "comment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rich text, as a comment's body.",
+            "title": "Body"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "urgent",
+              "normal",
+              "planned"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Staff only; left out, it follows from the priority.",
+            "title": "Due On"
+          }
+        },
+        "title": "WorkOrderIn",
+        "type": "object"
+      },
+      "DeletedListQuery": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "title": "DeletedListQuery",
+        "type": "object"
+      },
+      "CursorPage_DeletedWorkOrderOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeletedWorkOrderOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[DeletedWorkOrderOut]",
+        "type": "object"
+      },
+      "DeletedWorkOrderOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "cmms": {
+            "title": "Cmms",
+            "type": "string"
+          },
+          "cmms_ref": {
+            "description": "Its number in the CMMS: the work order to delete or cancel there.",
+            "title": "Cmms Ref",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of whoever deleted it.",
+            "title": "Deleted By"
+          }
+        },
+        "required": [
+          "uuid",
+          "number",
+          "cmms",
+          "cmms_ref",
+          "deleted_at"
+        ],
+        "title": "DeletedWorkOrderOut",
+        "type": "object"
+      },
+      "WorkOrderPatchIn": {
+        "properties": {
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "urgent",
+                  "normal",
+                  "planned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          }
+        },
+        "title": "WorkOrderPatchIn",
+        "type": "object"
+      },
+      "WorkOrderStatusIn": {
+        "properties": {
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "WorkOrderStatusIn",
+        "type": "object"
+      },
+      "WorkOrderCmmsIn": {
+        "description": "What the client's CMMS writes back. Its own number is required; ``status``\nis ours, mapped from the CMMS's, and moves the work order whatever our\ntransition rules say (the CMMS decides its own work); ``status_text`` is the\nCMMS's own word for it, shown beside ours.",
+        "properties": {
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "done",
+                  "verified",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "status_text": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Status Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "title": "WorkOrderCmmsIn",
         "type": "object"
       },
       "DashboardSummaryOut": {
@@ -29391,6 +31314,26 @@
           "result"
         ],
         "title": "EmailTestOut",
+        "type": "object"
+      },
+      "UploadedAttachmentOut": {
+        "properties": {
+          "url": {
+            "description": "The file's media path, e.g. /media/prose/\u2026: the value for a note's <img src>.",
+            "title": "Url",
+            "type": "string"
+          },
+          "name": {
+            "description": "The uploaded file's original name.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "name"
+        ],
+        "title": "UploadedAttachmentOut",
         "type": "object"
       }
     },
