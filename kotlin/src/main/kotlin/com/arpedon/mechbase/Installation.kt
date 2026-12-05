@@ -27,6 +27,7 @@ class Installation internal constructor(
     val analysis: Analysis = Analysis(http, installationId)
     val bearings: Bearings = Bearings(http, installationId)
     val nonConformities: NonConformities = NonConformities(http, installationId)
+    val build: Build = Build(http, installationId)
 
     suspend fun overview(): Overview = http.getJson(path("/overview"), null, Overview.serializer())
 

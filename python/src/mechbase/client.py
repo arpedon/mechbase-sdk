@@ -4,6 +4,7 @@ from ._http import MAX_RETRIES, HttpClient
 from .models import Me, WebSession
 from .resources._base import _clean
 from .resources.analytics import Exports
+from .resources.build import Build
 from .resources.dashboards import Dashboards
 from .resources.devices import Devices, Sources, Tunnels
 from .resources.findings import Bearings, Findings
@@ -25,6 +26,7 @@ class InstallationHandle:
         self.assets = Assets(http, installation_id)
         self.asset_types = AssetTypes(http, installation_id)
         self.bearings = Bearings(http, installation_id)
+        self.build = Build(http, installation_id)
         self.comments = Comments(http, installation_id)
         self.dashboards = Dashboards(http, installation_id)
         self.devices = Devices(http, installation_id)

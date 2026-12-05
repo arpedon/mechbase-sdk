@@ -3272,7 +3272,7 @@
             }
           }
         },
-        "description": "The asset thread's comments, newest first, findings' notes included (`is_finding`). `body` is the sanitized rich-text HTML, `body_text` the same as plain text. `editable` says whether the caller wrote it, and so may change or delete it.",
+        "description": "The asset thread's comments, newest first, findings' notes included (`is_finding`). `body` is the sanitized rich-text HTML, `body_text` the same as plain text. `work_order_number` is set when the note is a work order (#572). `editable` says whether the caller wrote it, and so may change or delete it.",
         "tags": [
           "registry"
         ],
@@ -4926,6 +4926,97 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/measurements/captures/": {
+      "post": {
+        "operationId": "api_measurements_router_create_capture",
+        "summary": "Create one capture: every channel of a machine and its tach, taken together",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Send as multipart/form-data: a 'payload' JSON field ({\"captured_at\": ..., \"items\": [...]}) and one file field per waveform, named by its item's 'file'. Every item is a measurement taken at captured_at; a vibration item must carry its .dr. The capture is stored whole or not at all (an error names the item), and judged as a whole once stored: the machine's running state is decided once from the capture's own tach and sensors. Items are idempotent by external_id, so re-sending a capture is safe: 201 when anything was new, 200 when all of it was already here.",
+        "tags": [
+          "measurements"
+        ],
         "security": [
           {
             "BearerAuth": []
@@ -9218,169 +9309,6 @@
         }
       }
     },
-    "/api/maintnode/{node_uuid}/measurements/": {
-      "post": {
-        "operationId": "api_integrations_router_create_maintnode_measurements",
-        "summary": "Upload measurements from MaintNode device",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "node_uuid",
-            "schema": {
-              "format": "uuid",
-              "title": "Node Uuid",
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MeasurementResultOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response",
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response",
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "description": "Bulk upload measurements identified by DeviceMapping UUID. The server resolves each mapping_uuid to the correct MeasurementPoint.",
-        "tags": [
-          "integrations"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MaintNodeMeasurementsIn"
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
-    "/api/maintnode/{node_uuid}/measurements/{measurement_uuid}/file/": {
-      "post": {
-        "operationId": "api_integrations_router_upload_maintnode_measurement_file",
-        "summary": "Attach a file to a MaintNode measurement",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "node_uuid",
-            "schema": {
-              "format": "uuid",
-              "title": "Node Uuid",
-              "type": "string"
-            },
-            "required": true
-          },
-          {
-            "in": "path",
-            "name": "measurement_uuid",
-            "schema": {
-              "format": "uuid",
-              "title": "Measurement Uuid",
-              "type": "string"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response",
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response",
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response",
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "description": "Upload a binary file (e.g. .dr waveform) and attach it to an existing measurement. File kind is auto-detected from filename and measurement point type.",
-        "tags": [
-          "integrations"
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "file": {
-                    "format": "binary",
-                    "title": "File",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "file"
-                ],
-                "title": "FileParams",
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        }
-      }
-    },
     "/api/installations/{installation_id}/devices": {
       "get": {
         "operationId": "api_integrations_devices_list_devices",
@@ -12701,7 +12629,7 @@
             }
           }
         },
-        "description": "acknowledged: a work order was raised; work_order_ref is required. closed: the work is done; work_order_ref and closing_note are optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed) and never back. Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it.",
+        "description": "acknowledged: a work order was raised in your CMMS; work_order_ref is required. closed: the work is done; work_order_ref and closing_note are optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed). Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it. A Mechbase work order raised from the finding acknowledges it by itself (work_order_number); if that work order is deleted or cancelled and no work_order_ref was given, the finding is open again.",
         "tags": [
           "findings"
         ],
@@ -13098,6 +13026,789 @@
         "tags": [
           "bearings"
         ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/": {
+      "get": {
+        "operationId": "api_workorders_router_list_work_orders",
+        "summary": "List work orders",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "default": "active",
+              "enum": [
+                "active",
+                "open",
+                "in_progress",
+                "done",
+                "verified",
+                "cancelled",
+                "all"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "urgent",
+                    "normal",
+                    "planned"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "asset_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_WorkOrderOut_"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Active (open or in progress) by default, newest first. Pass ?since=<ISO-8601> to pull what changed, oldest change first; the watermark is inclusive, so dedupe on uuid. 404 when the installation does not have work orders on.",
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "api_workorders_router_create_work_order",
+        "summary": "Make a note a work order, or post one",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Send comment_id to make an existing note on an asset's thread a work order, or asset_id and body to post a new note and make it one. Our staff may raise on any note and set priority, assignee and due date; anyone else only on their own note, as a client request, and the details are ignored. 201 when a work order was opened. 200 when the note was added to one already open for the same cause (a repeat report) or was one already: the body is that work order.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/deleted/": {
+      "get": {
+        "operationId": "api_workorders_router_list_deleted_work_orders",
+        "summary": "List work orders deleted here",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPage_DeletedWorkOrderOut_"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "For the client's CMMS: work orders our staff deleted as raised by mistake, oldest deletion first. Pass ?since=<ISO-8601> to pull what was deleted since the last pull (inclusive; dedupe on uuid), and delete or cancel each cmms_ref on your side. A deleted work order is gone from every other endpoint; its number is never given again.",
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/{number}/": {
+      "get": {
+        "operationId": "api_workorders_router_get_work_order",
+        "summary": "Get one work order with its history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "api_workorders_router_update_work_order",
+        "summary": "Change a work order's details (staff)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Send only what changes. assignee_id and due_on may be sent as null to clear them.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "api_workorders_router_delete_work_order",
+        "summary": "Delete a work order raised by mistake (staff)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The note stays on the asset's thread as a plain note. Signed-off work (done, verified) is refused. The client's CMMS learns of it from /deleted/; an AIMMS task is set to the status mapped to deleted (else cancelled), never deleted.",
+        "tags": [
+          "work orders"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/{number}/status/": {
+      "post": {
+        "operationId": "api_workorders_router_set_work_order_status",
+        "summary": "Move a work order on",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "open -> in_progress -> done -> verified; done or verified -> open reopens; open or in_progress -> cancelled calls it off, cancelled -> open reopens. Starting, signing off and cancelling (in_progress, done, cancelled) are our staff's; anyone on the installation may verify or reopen. A work order raised from a failed check follows the check's amendments: amended to a pass, an open one is cancelled; amended back to a fail, it reopens. Re-sending the current status is a no-op. allowed_moves on the work order says what the caller may send.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/work-orders/{number}/cmms/": {
+      "post": {
+        "operationId": "api_workorders_router_set_work_order_cmms",
+        "summary": "Link a work order to the CMMS and report its status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "For the client's CMMS (a service token) or our staff. ref is the CMMS's own work order number; sending it again is a no-op, a new one replaces it. status, when sent, is the CMMS's status mapped to ours and is applied as is: the CMMS decides its own work, so the move need not be one our transition rules allow. status_text is the CMMS's own word for it. Every move is logged as the CMMS's (via_cmms) and is not sent back. A move made here shows on the next ?since= pull.",
+        "tags": [
+          "work orders"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOrderCmmsIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "BearerAuth": []
@@ -15749,6 +16460,1347 @@
           }
         ]
       }
+    },
+    "/api/installations/{installation_id}/build/projects": {
+      "get": {
+        "operationId": "build_api_router_list_projects",
+        "summary": "The installation's projects",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BuildProjectOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every project on the installation by number, running or closed. The other build endpoints act on the open one unless `project` names another by its number. Empty when the installation has none.",
+        "tags": [
+          "build"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/schedule": {
+      "get": {
+        "operationId": "build_api_router_get_schedule",
+        "summary": "The works schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildScheduleOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every task in WBS order with its planned start and end, % done and status, worked out on this request from the tasks, their links, the works calendar and the progress log. A milestone's `end` equals its `start`. The forecast reworks the plan from today: started tasks run at their achieved rate, tasks not started cannot start before today, and the links carry the change on; `slip_days` counts from the baseline when one is set, else from the plan. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/tasks/{task_uuid}/progress": {
+      "get": {
+        "operationId": "build_api_router_list_progress",
+        "summary": "A task's progress log",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "task_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Task Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BuildProgressOut_"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Newest first. A minus quantity is a correction; an entry with no quantity marked the task done. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "build_api_router_record_progress",
+        "summary": "Record progress on a task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "task_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Task Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildProgressOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Appends to the task's log; nothing is edited or deleted. A count may not take the task below nothing or past its quantity. Repeating a call with the same `uuid` returns the entry it made. A closed project takes no progress (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildProgressIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/progress/{progress_uuid}/photos": {
+      "post": {
+        "operationId": "build_api_router_add_progress_photo",
+        "summary": "Add a photo to a progress entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "progress_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Progress Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Content Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Pass a client-minted `uuid` to make retries safe. Refused on a closed project (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "anyOf": [
+                      {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Uuid"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/rooms": {
+      "get": {
+        "operationId": "build_api_router_get_room_grid",
+        "summary": "The room grid",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "phase",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Phase"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "floor",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Floor"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildRoomGridOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The rooms against the activities ticked off room by room: one column an activity (its tasks of that name and trade, a floor each or the whole site), one row a room, floor by floor. Tick a room with `POST tasks/{task_uuid}/progress` and its `zone_uuid` (quantity 1, or -1 to untick). `phase` is a phase task's uuid, `floor` a section's `section_id`. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/tasks/{task_uuid}": {
+      "patch": {
+        "operationId": "build_api_router_update_task",
+        "summary": "Change a task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "task_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Task Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildChangeOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Any of the task's fields, each saved as the same cell typed on the sheet (and read the same way), all or none: a refusal (422) says why and changes nothing. `start` and `end` move the bar as a drag on the chart does. Answers the whole schedule, since one change pushes what follows, and an Undo token. A closed project takes no change (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildTaskPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "build_api_router_delete_task",
+        "summary": "Delete a task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "task_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Task Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildChangeOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The row goes, with its links, progress and photos, and the rows after it in its phase close up; no confirm: the Undo brings it all back, every number as it was. A phase's tasks stay. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/tasks": {
+      "post": {
+        "operationId": "build_api_router_create_task",
+        "summary": "Add a task",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildChangeOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "A new row, as one typed on the sheet: right after `after_uuid` (the rows after it in its phase move down a number, as MS Project's Insert), else last in the phase `parent_uuid`, else last on the schedule. One working day long unless `days` says, not before today; a `milestone` has no days. A phase is not added: it comes of the rows put in it. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildTaskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/tasks/{task_uuid}/move": {
+      "post": {
+        "operationId": "build_api_router_move_task",
+        "summary": "Move a task in the outline",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "task_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Task Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildChangeOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "MS Project's outline keys: `up` or `down` trades places with the row next to it in its phase (a phase takes its tasks along), `indent` puts it last in the phase above it, `outdent` takes it out of its phase to just after it. The numbers after close up or make room. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildMoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/tasks/{task_uuid}/links": {
+      "post": {
+        "operationId": "build_api_router_add_link",
+        "summary": "Make a task follow another",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "task_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Task Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildChangeOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The task follows `predecessor_uuid`, beside the links it has: a bar dragged onto another on the chart (finish to start, no lag). A link it has already, a link to itself or one that makes a loop is refused (422). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/tasks/{task_uuid}/links/{predecessor_uuid}": {
+      "delete": {
+        "operationId": "build_api_router_remove_link",
+        "summary": "Stop a task following another",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "task_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Task Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "predecessor_uuid",
+            "schema": {
+              "format": "uuid",
+              "title": "Predecessor Uuid",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildChangeOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "The one link goes; the task's other links stay. 404 when it does not follow it. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/build/undo": {
+      "post": {
+        "operationId": "build_api_router_undo_change",
+        "summary": "Undo a change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildChangeOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Puts back what the change that answered `token` did, as the web's Undo does: the same ten minutes, the same person. 410 when it has expired (or was undone already), 422 when it has changed since. Answers the schedule as it now stands. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "tags": [
+          "build"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildUndoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -15946,6 +17998,19 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "monitoring": {
+            "default": true,
+            "title": "Monitoring",
+            "type": "boolean"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/InstallationProjectOut"
+            },
+            "title": "Projects",
+            "type": "array"
           }
         },
         "required": [
@@ -15953,6 +18018,29 @@
           "name"
         ],
         "title": "InstallationOut",
+        "type": "object"
+      },
+      "InstallationProjectOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "running"
+        ],
+        "title": "InstallationProjectOut",
         "type": "object"
       },
       "MeOut": {
@@ -16743,6 +18831,71 @@
             },
             "title": "Body Segments",
             "type": "array"
+          },
+          "nameplate": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "default": {},
+            "description": "Values of the type's nameplate fields, by field name (numbers as numbers).",
+            "title": "Nameplate",
+            "type": "object"
+          },
+          "serial_number": {
+            "default": "",
+            "title": "Serial Number",
+            "type": "string"
+          },
+          "supplier": {
+            "default": "",
+            "title": "Supplier",
+            "type": "string"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          },
+          "commissioned_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commissioned On"
+          },
+          "warranty_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Until"
           }
         },
         "required": [
@@ -16931,6 +19084,92 @@
               }
             ],
             "title": "Fed From"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "supplier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier"
+          },
+          "installed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed On"
+          },
+          "commissioned_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commissioned On"
+          },
+          "warranty_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Until"
+          },
+          "nameplate": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Merged into the stored values; each key a nameplate field of the type; null or '' removes it.",
+            "title": "Nameplate"
           }
         },
         "title": "AssetIn",
@@ -17781,6 +20020,18 @@
             "title": "Is Finding",
             "type": "boolean"
           },
+          "work_order_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The work order this note is (#572), when it is one: GET work-orders/{number}/.",
+            "title": "Work Order Number"
+          },
           "editable": {
             "title": "Editable",
             "type": "boolean"
@@ -18001,6 +20252,28 @@
             ],
             "title": "External Id"
           },
+          "discipline": {
+            "default": "",
+            "enum": [
+              "electrical",
+              "hvac",
+              "plumbing",
+              "fire",
+              "other",
+              ""
+            ],
+            "title": "Discipline",
+            "type": "string"
+          },
+          "nameplate_fields": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Nameplate Fields",
+            "type": "array"
+          },
           "asset_count": {
             "title": "Asset Count",
             "type": "integer"
@@ -18082,6 +20355,41 @@
               }
             ],
             "title": "External Id"
+          },
+          "discipline": {
+            "anyOf": [
+              {
+                "enum": [
+                  "electrical",
+                  "hvac",
+                  "plumbing",
+                  "fire",
+                  "other",
+                  ""
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discipline"
+          },
+          "nameplate_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "[{\"name\": \"Rated current\", \"type\": \"number\", \"unit\": \"A\"}, {\"name\": \"IP rating\"}]",
+            "title": "Nameplate Fields"
           }
         },
         "title": "AssetTypeIn",
@@ -18500,6 +20808,38 @@
           "items"
         ],
         "title": "MeasurementBatchIn",
+        "type": "object"
+      },
+      "CaptureOut": {
+        "properties": {
+          "capture_id": {
+            "format": "uuid",
+            "title": "Capture Id",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/MeasurementBatchResultOut"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "capture_id",
+          "results",
+          "created",
+          "duplicates"
+        ],
+        "title": "CaptureOut",
         "type": "object"
       },
       "CursorPage_MeasurementOut_": {
@@ -20892,101 +23232,6 @@
           }
         },
         "title": "ModbusProbeIn",
-        "type": "object"
-      },
-      "MeasurementResultOut": {
-        "properties": {
-          "mapping_uuid": {
-            "format": "uuid",
-            "title": "Mapping Uuid",
-            "type": "string"
-          },
-          "ok": {
-            "title": "Ok",
-            "type": "boolean"
-          },
-          "measurement_uuid": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Measurement Uuid"
-          },
-          "local_uuid": {
-            "default": "",
-            "title": "Local Uuid",
-            "type": "string"
-          },
-          "error": {
-            "default": "",
-            "title": "Error",
-            "type": "string"
-          }
-        },
-        "required": [
-          "mapping_uuid",
-          "ok"
-        ],
-        "title": "MeasurementResultOut",
-        "type": "object"
-      },
-      "MaintNodeMeasurementIn": {
-        "properties": {
-          "mapping_uuid": {
-            "format": "uuid",
-            "title": "Mapping Uuid",
-            "type": "string"
-          },
-          "data": {
-            "additionalProperties": true,
-            "title": "Data",
-            "type": "object"
-          },
-          "timestamp": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Timestamp"
-          },
-          "local_uuid": {
-            "default": "",
-            "title": "Local Uuid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "mapping_uuid",
-          "data"
-        ],
-        "title": "MaintNodeMeasurementIn",
-        "type": "object"
-      },
-      "MaintNodeMeasurementsIn": {
-        "properties": {
-          "measurements": {
-            "items": {
-              "$ref": "#/components/schemas/MaintNodeMeasurementIn"
-            },
-            "maxItems": 500,
-            "title": "Measurements",
-            "type": "array"
-          }
-        },
-        "required": [
-          "measurements"
-        ],
-        "title": "MaintNodeMeasurementsIn",
         "type": "object"
       },
       "ChannelOut": {
@@ -24714,6 +26959,17 @@
             "title": "Work Order Ref",
             "type": "string"
           },
+          "work_order_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Number"
+          },
           "acknowledged_at": {
             "anyOf": [
               {
@@ -25468,6 +27724,1018 @@
           }
         },
         "title": "BearingPatchIn",
+        "type": "object"
+      },
+      "WorkOrderListQuery": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "status": {
+            "default": "active",
+            "enum": [
+              "active",
+              "open",
+              "in_progress",
+              "done",
+              "verified",
+              "cancelled",
+              "all"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "urgent",
+                  "normal",
+                  "planned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          }
+        },
+        "title": "WorkOrderListQuery",
+        "type": "object"
+      },
+      "AttachmentOut": {
+        "properties": {
+          "url": {
+            "description": "Absolute URL.",
+            "title": "Url",
+            "type": "string"
+          },
+          "image": {
+            "title": "Image",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "image",
+          "name"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
+      "CursorPage_WorkOrderOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkOrderOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[WorkOrderOut]",
+        "type": "object"
+      },
+      "EvidenceOut": {
+        "properties": {
+          "point_id": {
+            "description": "The measurement point's id on its asset.",
+            "title": "Point Id",
+            "type": "integer"
+          },
+          "point_name": {
+            "title": "Point Name",
+            "type": "string"
+          },
+          "metric": {
+            "description": "The data key compared, e.g. vel_10hz.",
+            "title": "Metric",
+            "type": "string"
+          },
+          "metric_label": {
+            "title": "Metric Label",
+            "type": "string"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reading the work order was raised on."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceReadingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first reading after the work was done; null until there is one."
+          },
+          "verdict": {
+            "description": "Once done: fixed (the after reading is good), not_fixed (still past a limit), waiting (no reading since). Empty while the work is not done.",
+            "enum": [
+              "",
+              "waiting",
+              "fixed",
+              "not_fixed"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "web_url": {
+            "title": "Web Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "point_id",
+          "point_name",
+          "metric",
+          "metric_label",
+          "verdict",
+          "web_url"
+        ],
+        "title": "EvidenceOut",
+        "type": "object"
+      },
+      "EvidenceReadingOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "point_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reading's number on its point.",
+            "title": "Point Sequence"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "good",
+              "elevated",
+              "minor",
+              "major"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The metric's value, in the point's native unit.",
+            "title": "Value"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The alarm limit it is past (before only), native unit.",
+            "title": "Limit"
+          },
+          "unit": {
+            "default": "",
+            "description": "The point's native unit for this metric.",
+            "title": "Unit",
+            "type": "string"
+          },
+          "display_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value in this viewer's preferred unit.",
+            "title": "Display Value"
+          },
+          "display_limit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The limit in this viewer's preferred unit.",
+            "title": "Display Limit"
+          },
+          "display_unit": {
+            "default": "",
+            "description": "This viewer's preferred unit (the native one when none is set).",
+            "title": "Display Unit",
+            "type": "string"
+          },
+          "display": {
+            "description": "Value and unit as people read it, in display_unit, e.g. \"7.1 mm/s\".",
+            "title": "Display",
+            "type": "string"
+          },
+          "level": {
+            "description": "minor or major: which limit; empty when none is past.",
+            "title": "Level",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "recorded_at",
+          "status",
+          "display",
+          "level"
+        ],
+        "title": "EvidenceReadingOut",
+        "type": "object"
+      },
+      "WorkOrderEventOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "opened",
+              "reported_again",
+              "status",
+              "linked",
+              "check_amended",
+              "deleted"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "from_status": {
+            "title": "From Status",
+            "type": "string"
+          },
+          "to_status": {
+            "title": "To Status",
+            "type": "string"
+          },
+          "comment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The note that opened it or reported it again.",
+            "title": "Comment Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of whoever did it.",
+            "title": "Created By"
+          },
+          "note": {
+            "default": "",
+            "description": "For linked: the CMMS work order number. For check_amended and a status move the check caused: what changed (answer_changed, reading_corrected, reading_replaced, reading_added, answered, notes_edited, photos_added, photo_removed), or now_passes.",
+            "title": "Note",
+            "type": "string"
+          },
+          "via_cmms": {
+            "default": false,
+            "description": "The change was made in the CMMS and arrived here.",
+            "title": "Via Cmms",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "uuid",
+          "kind",
+          "from_status",
+          "to_status",
+          "created_at"
+        ],
+        "title": "WorkOrderEventOut",
+        "type": "object"
+      },
+      "WorkOrderOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "number": {
+            "description": "Per installation, from 1: the number people quote.",
+            "title": "Number",
+            "type": "integer"
+          },
+          "comment_id": {
+            "description": "The note on the asset's thread this work order is.",
+            "title": "Comment Id",
+            "type": "integer"
+          },
+          "title": {
+            "description": "The note's first line.",
+            "title": "Title",
+            "type": "string"
+          },
+          "body": {
+            "description": "The note's rich text, media URLs absolute.",
+            "title": "Body",
+            "type": "string"
+          },
+          "body_text": {
+            "description": "The note as plain text.",
+            "title": "Body Text",
+            "type": "string"
+          },
+          "attachments": {
+            "description": "Files and photos in the note, in order.",
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "priority": {
+            "enum": [
+              "urgent",
+              "normal",
+              "planned"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "finding",
+              "check",
+              "request",
+              "planned"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "asset_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset External Id"
+          },
+          "asset_name": {
+            "title": "Asset Name",
+            "type": "string"
+          },
+          "discipline": {
+            "description": "The asset type's discipline, empty when the asset has no type.",
+            "title": "Discipline",
+            "type": "string"
+          },
+          "finding_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finding Uuid"
+          },
+          "item_response_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Response Uuid"
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of the assignee.",
+            "title": "Assignee"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "under_warranty": {
+            "description": "The asset was under warranty when the work order was raised.",
+            "title": "Under Warranty",
+            "type": "boolean"
+          },
+          "supplier": {
+            "title": "Supplier",
+            "type": "string"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "evidence": {
+            "description": "The measurement points the note references, each with the reading it was raised on and, once done, the first reading since: whether the work held.",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "cmms": {
+            "description": "Where its twin lives: aimms (we raise and follow it), api (the client's CMMS, which pulls work orders and writes back), empty until linked.",
+            "enum": [
+              "",
+              "aimms",
+              "api"
+            ],
+            "title": "Cmms",
+            "type": "string"
+          },
+          "cmms_ref": {
+            "description": "Its number in the CMMS, empty until linked.",
+            "title": "Cmms Ref",
+            "type": "string"
+          },
+          "cmms_status": {
+            "description": "Its status as the CMMS last reported it, in the CMMS's words.",
+            "title": "Cmms Status",
+            "type": "string"
+          },
+          "cmms_synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cmms Synced At"
+          },
+          "cmms_error": {
+            "description": "Why the last exchange with the CMMS failed; empty once one succeeds.",
+            "title": "Cmms Error",
+            "type": "string"
+          },
+          "allowed_moves": {
+            "description": "The statuses the caller may move this work order to.",
+            "items": {
+              "enum": [
+                "open",
+                "in_progress",
+                "done",
+                "verified",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Moves",
+            "type": "array"
+          },
+          "web_url": {
+            "title": "Web Url",
+            "type": "string"
+          },
+          "events": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkOrderEventOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The history, oldest first. Detail only.",
+            "title": "Events"
+          }
+        },
+        "required": [
+          "uuid",
+          "number",
+          "comment_id",
+          "title",
+          "body",
+          "body_text",
+          "attachments",
+          "priority",
+          "status",
+          "source",
+          "asset_id",
+          "asset_external_id",
+          "asset_name",
+          "discipline",
+          "finding_uuid",
+          "item_response_uuid",
+          "assignee_id",
+          "due_on",
+          "overdue",
+          "under_warranty",
+          "supplier",
+          "done_at",
+          "verified_at",
+          "created_at",
+          "updated_at",
+          "created_by",
+          "evidence",
+          "cmms",
+          "cmms_ref",
+          "cmms_status",
+          "cmms_synced_at",
+          "cmms_error",
+          "allowed_moves",
+          "web_url"
+        ],
+        "title": "WorkOrderOut",
+        "type": "object"
+      },
+      "WorkOrderIn": {
+        "description": "Either ``comment_id`` (make an existing note a work order) or ``asset_id``\nand ``body`` (post a new note on the asset and make it one).",
+        "properties": {
+          "comment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rich text, as a comment's body.",
+            "title": "Body"
+          },
+          "priority": {
+            "default": "normal",
+            "enum": [
+              "urgent",
+              "normal",
+              "planned"
+            ],
+            "title": "Priority",
+            "type": "string"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Staff only; left out, it follows from the priority.",
+            "title": "Due On"
+          }
+        },
+        "title": "WorkOrderIn",
+        "type": "object"
+      },
+      "DeletedListQuery": {
+        "properties": {
+          "cursor": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "title": "DeletedListQuery",
+        "type": "object"
+      },
+      "CursorPage_DeletedWorkOrderOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeletedWorkOrderOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CursorPage[DeletedWorkOrderOut]",
+        "type": "object"
+      },
+      "DeletedWorkOrderOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "cmms": {
+            "title": "Cmms",
+            "type": "string"
+          },
+          "cmms_ref": {
+            "description": "Its number in the CMMS: the work order to delete or cancel there.",
+            "title": "Cmms Ref",
+            "type": "string"
+          },
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "deleted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Email of whoever deleted it.",
+            "title": "Deleted By"
+          }
+        },
+        "required": [
+          "uuid",
+          "number",
+          "cmms",
+          "cmms_ref",
+          "deleted_at"
+        ],
+        "title": "DeletedWorkOrderOut",
+        "type": "object"
+      },
+      "WorkOrderPatchIn": {
+        "properties": {
+          "priority": {
+            "anyOf": [
+              {
+                "enum": [
+                  "urgent",
+                  "normal",
+                  "planned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          }
+        },
+        "title": "WorkOrderPatchIn",
+        "type": "object"
+      },
+      "WorkOrderStatusIn": {
+        "properties": {
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "done",
+              "verified",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "WorkOrderStatusIn",
+        "type": "object"
+      },
+      "WorkOrderCmmsIn": {
+        "description": "What the client's CMMS writes back. Its own number is required; ``status``\nis ours, mapped from the CMMS's, and moves the work order whatever our\ntransition rules say (the CMMS decides its own work); ``status_text`` is the\nCMMS's own word for it, shown beside ours.",
+        "properties": {
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "done",
+                  "verified",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "status_text": {
+            "default": "",
+            "maxLength": 64,
+            "title": "Status Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "title": "WorkOrderCmmsIn",
         "type": "object"
       },
       "DashboardSummaryOut": {
@@ -29391,6 +32659,1264 @@
           "result"
         ],
         "title": "EmailTestOut",
+        "type": "object"
+      },
+      "BuildProjectOut": {
+        "description": "One of an installation's projects. ``number`` counts them within the\ninstallation, from 1: it is what ``?project=`` takes.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "closed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "closed_on",
+          "running"
+        ],
+        "title": "BuildProjectOut",
+        "type": "object"
+      },
+      "BuildLinkOut": {
+        "description": "One of a task's incoming links: it follows ``predecessor_uuid``,\nfinish to start (FS) or start to start (SS), ``lag_days`` working days\nafter (a minus overlaps).",
+        "properties": {
+          "predecessor_uuid": {
+            "format": "uuid",
+            "title": "Predecessor Uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "FS",
+              "SS"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lag_days": {
+            "title": "Lag Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "predecessor_uuid",
+          "kind",
+          "lag_days"
+        ],
+        "title": "BuildLinkOut",
+        "type": "object"
+      },
+      "BuildScheduleOut": {
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildScheduleProjectOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "working_days": {
+            "default": "1111110",
+            "title": "Working Days",
+            "type": "string"
+          },
+          "holidays": {
+            "default": [],
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Holidays",
+            "type": "array"
+          },
+          "trades": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Trades",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "planned_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The share of the work planned done by the end of today, by the baseline when one is set, else by the plan; weighed by days, as `percent`. Null with no task that has days.",
+            "title": "Planned Percent"
+          },
+          "forecast_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast End"
+          },
+          "slip_days": {
+            "title": "Slip Days",
+            "type": "integer"
+          },
+          "baseline_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline On"
+          },
+          "baseline_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline End"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/BuildTaskOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "today",
+          "start",
+          "end",
+          "percent",
+          "planned_percent",
+          "forecast_end",
+          "slip_days",
+          "baseline_on",
+          "baseline_end",
+          "tasks"
+        ],
+        "title": "BuildScheduleOut",
+        "type": "object"
+      },
+      "BuildScheduleProjectOut": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "number",
+          "name",
+          "running"
+        ],
+        "title": "BuildScheduleProjectOut",
+        "type": "object"
+      },
+      "BuildTaskOut": {
+        "description": "One row of the schedule: the task as typed, then what the schedule\nmakes of it. ``predecessors`` is the workbook's notation (\"3.5, 3.6SS+2\").",
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "wbs": {
+            "title": "Wbs",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "phase",
+              "task",
+              "milestone"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "parent_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Uuid"
+          },
+          "trade": {
+            "title": "Trade",
+            "type": "string"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
+          },
+          "section_name": {
+            "title": "Section Name",
+            "type": "string"
+          },
+          "zone_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Uuid"
+          },
+          "zone_name": {
+            "title": "Zone Name",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "by_zone": {
+            "title": "By Zone",
+            "type": "boolean"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Room Types",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "predecessors": {
+            "title": "Predecessors",
+            "type": "string"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before"
+          },
+          "fixed_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Start"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "crew": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crew"
+          },
+          "marked_done": {
+            "title": "Marked Done",
+            "type": "boolean"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "done_quantity": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done Quantity"
+          },
+          "status": {
+            "enum": [
+              "not_started",
+              "in_progress",
+              "done",
+              "late"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "critical": {
+            "title": "Critical",
+            "type": "boolean"
+          },
+          "conflict": {
+            "title": "Conflict",
+            "type": "boolean"
+          },
+          "misses_deadline": {
+            "title": "Misses Deadline",
+            "type": "boolean"
+          },
+          "slack_days": {
+            "title": "Slack Days",
+            "type": "integer"
+          },
+          "late_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late End"
+          },
+          "baseline_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Start"
+          },
+          "baseline_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline End"
+          },
+          "forecast_end": {
+            "format": "date",
+            "title": "Forecast End",
+            "type": "string"
+          },
+          "slip_days": {
+            "title": "Slip Days",
+            "type": "integer"
+          },
+          "links": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BuildLinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "tone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tone"
+          },
+          "actual_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Start"
+          },
+          "on_site": {
+            "anyOf": [
+              {
+                "enum": [
+                  "now",
+                  "soon"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Site"
+          }
+        },
+        "required": [
+          "uuid",
+          "wbs",
+          "name",
+          "kind",
+          "parent_uuid",
+          "trade",
+          "section_id",
+          "section_name",
+          "zone_uuid",
+          "zone_name",
+          "quantity",
+          "unit",
+          "by_zone",
+          "room_types",
+          "days",
+          "predecessors",
+          "not_before",
+          "fixed_start",
+          "deadline",
+          "notes",
+          "crew",
+          "marked_done",
+          "start",
+          "end",
+          "percent",
+          "done_quantity",
+          "status",
+          "critical",
+          "conflict",
+          "misses_deadline",
+          "slack_days",
+          "late_end",
+          "baseline_start",
+          "baseline_end",
+          "forecast_end",
+          "slip_days"
+        ],
+        "title": "BuildTaskOut",
+        "type": "object"
+      },
+      "BuildProgressOut": {
+        "properties": {
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          },
+          "task_uuid": {
+            "format": "uuid",
+            "title": "Task Uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "done_on": {
+            "format": "date",
+            "title": "Done On",
+            "type": "string"
+          },
+          "zone_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Uuid"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Photo Urls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "uuid",
+          "task_uuid",
+          "quantity",
+          "done_on",
+          "zone_uuid",
+          "note",
+          "created_by",
+          "created_at",
+          "photo_urls"
+        ],
+        "title": "BuildProgressOut",
+        "type": "object"
+      },
+      "Page_BuildProgressOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BuildProgressOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[BuildProgressOut]",
+        "type": "object"
+      },
+      "BuildProgressIn": {
+        "description": "``quantity`` for a task with one (a minus corrects an earlier count),\nnone for a task without, which marks it done. ``done_on`` defaults to\ntoday. Pass a client-minted ``uuid`` to make retries safe.",
+        "properties": {
+          "uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uuid"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "done_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done On"
+          },
+          "zone_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Uuid"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "BuildProgressIn",
+        "type": "object"
+      },
+      "BuildRoomCellOut": {
+        "description": "One room's tick on one activity: the task that counts the room there,\nand the day it was ticked (``done`` false and no day when not).",
+        "properties": {
+          "task_uuid": {
+            "format": "uuid",
+            "title": "Task Uuid",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "done_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done On"
+          }
+        },
+        "required": [
+          "task_uuid",
+          "done",
+          "done_on"
+        ],
+        "title": "BuildRoomCellOut",
+        "type": "object"
+      },
+      "BuildRoomColumnOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "trade": {
+            "title": "Trade",
+            "type": "string"
+          },
+          "task_uuids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Task Uuids",
+            "type": "array"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "trade",
+          "task_uuids",
+          "done",
+          "total"
+        ],
+        "title": "BuildRoomColumnOut",
+        "type": "object"
+      },
+      "BuildRoomGridOut": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/BuildRoomColumnOut"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/BuildRoomRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "done",
+          "total"
+        ],
+        "title": "BuildRoomGridOut",
+        "type": "object"
+      },
+      "BuildRoomRowOut": {
+        "description": "``cells`` line up with the grid's ``columns``; null where the\nactivity does not count this room.",
+        "properties": {
+          "zone_uuid": {
+            "format": "uuid",
+            "title": "Zone Uuid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Id"
+          },
+          "section_name": {
+            "title": "Section Name",
+            "type": "string"
+          },
+          "zone_type": {
+            "title": "Zone Type",
+            "type": "string"
+          },
+          "cells": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BuildRoomCellOut"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "zone_uuid",
+          "name",
+          "section_id",
+          "section_name",
+          "zone_type",
+          "cells",
+          "done",
+          "total"
+        ],
+        "title": "BuildRoomRowOut",
+        "type": "object"
+      },
+      "BuildChangeOut": {
+        "description": "A change's answer: the whole schedule as it now stands (one change\npushes what follows), the task it made or moved, and its Undo.",
+        "properties": {
+          "schedule": {
+            "$ref": "#/components/schemas/BuildScheduleOut"
+          },
+          "task_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Uuid"
+          },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildUndoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schedule",
+          "task_uuid",
+          "undo"
+        ],
+        "title": "BuildChangeOut",
+        "type": "object"
+      },
+      "BuildUndoOut": {
+        "description": "Pass ``token`` to ``POST undo`` within ten minutes to put the change back.",
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "label"
+        ],
+        "title": "BuildUndoOut",
+        "type": "object"
+      },
+      "BuildTaskPatchIn": {
+        "description": "Any of a task's fields, as its row on the sheet takes them; what is\nnot sent stays. ``predecessors`` is the workbook's notation (\"3.5,\n3.6SS+2\"); a blank text field or a null clears it. ``start`` moves the\ntask (it becomes its \"not before\", or moves its fixed start); ``end``\nsets its working days from the start: a bar dragged or stretched.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "trade": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "crew": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crew"
+          },
+          "not_before": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Before"
+          },
+          "fixed_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fixed Start"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "predecessors": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predecessors"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "title": "BuildTaskPatchIn",
+        "type": "object"
+      },
+      "BuildTaskIn": {
+        "description": "A new row: after ``after_uuid`` (in its phase), else last in the phase\n``parent_uuid``, else last on the schedule. One day long unless ``days``\nsays; a milestone has none. Not before today, as a row typed on the sheet.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "after_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Uuid"
+          },
+          "parent_uuid": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Uuid"
+          },
+          "kind": {
+            "default": "task",
+            "enum": [
+              "task",
+              "milestone"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "trade": {
+            "default": "",
+            "title": "Trade",
+            "type": "string"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BuildTaskIn",
+        "type": "object"
+      },
+      "BuildMoveIn": {
+        "description": "MS Project's outline keys: ``up`` or ``down`` among its phase's rows\n(a phase takes its tasks along), ``indent`` into the phase above it,\n``outdent`` out of its phase to just after it.",
+        "properties": {
+          "op": {
+            "enum": [
+              "up",
+              "down",
+              "indent",
+              "outdent"
+            ],
+            "title": "Op",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "title": "BuildMoveIn",
+        "type": "object"
+      },
+      "BuildLinkIn": {
+        "properties": {
+          "predecessor_uuid": {
+            "format": "uuid",
+            "title": "Predecessor Uuid",
+            "type": "string"
+          },
+          "kind": {
+            "default": "FS",
+            "enum": [
+              "FS",
+              "SS"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lag_days": {
+            "default": 0,
+            "title": "Lag Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "predecessor_uuid"
+        ],
+        "title": "BuildLinkIn",
+        "type": "object"
+      },
+      "BuildUndoIn": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "BuildUndoIn",
         "type": "object"
       }
     },
