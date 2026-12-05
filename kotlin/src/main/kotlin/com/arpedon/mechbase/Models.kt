@@ -30,7 +30,15 @@ data class User(
 data class InstallationDto(
     @SerialName("installation_id") val installationId: Int,
     val name: String,
+    /** Whether it has a monitoring side; true on servers that predate it. */
+    val monitoring: Boolean = true,
+    /** Its build projects (staff only); empty on servers that predate them. */
+    val projects: List<InstallationProject> = emptyList(),
 )
+
+/** A build project on an installation, as `/me` lists it; [number] is what `Build` calls take as `project`. */
+@Serializable
+data class InstallationProject(val number: Int, val name: String, val running: Boolean = false)
 
 @Serializable
 data class Me(
