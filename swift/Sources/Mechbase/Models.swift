@@ -106,11 +106,30 @@ public struct User: Codable, Sendable {
 public struct InstallationDTO: Codable, Sendable {
     public let installationId: Int
     public let name: String
+    /// The installation has monitoring (an asset, or nothing at all); `true` on servers that predate it.
+    public let monitoring: Bool
+    /// Its construction projects, staff only (`Build`); empty on servers that predate them.
+    public let projects: [InstallationProject]
 
     enum CodingKeys: String, CodingKey {
         case installationId = "installation_id"
-        case name
+        case name, monitoring, projects
     }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.installationId = try c.decode(Int.self, forKey: .installationId)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.monitoring = (try? c.decodeIfPresent(Bool.self, forKey: .monitoring)) ?? true
+        self.projects = (try? c.decodeIfPresent([InstallationProject].self, forKey: .projects)) ?? []
+    }
+}
+
+/// One of an installation's projects, as `/api/me/` lists them: `number` is what ``Build`` calls take as `project`.
+public struct InstallationProject: Codable, Sendable, Equatable {
+    public let number: Int
+    public let name: String
+    public let running: Bool
 }
 
 public struct Me: Codable, Sendable {
