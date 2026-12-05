@@ -27,6 +27,8 @@ data class Comment(
     val references: List<CommentReference> = emptyList(),
     @SerialName("is_finding") val isFinding: Boolean = false,
     val editable: Boolean = false,
+    /** The work order this note is ([WorkOrders.get]); null when none, or on an older server. */
+    @SerialName("work_order_number") val workOrderNumber: Int? = null,
 )
 
 @Serializable

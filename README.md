@@ -38,6 +38,9 @@ live mechbase-web `NinjaAPI`. All clients are hand-written to match it — no co
   per item.
 - **Findings (all languages):** list diagnosed faults by status, asset or point; acknowledge
   one with a work-order reference, close it when the work is done.
+- **Work orders (Swift, Kotlin):** list an installation's work orders, open one with its history and
+  evidence, raise one on a note or a new note (`created` says whether it opened or joined one already
+  open), move it on through its `allowed_moves`; upload a photo for a note with `attachments.upload`.
 - **Exports (all languages):** build a `measurements`, `events` or `inspections` CSV/Parquet
   export on the server and download it.
 - **Asset thread, documents and alarm limits (all languages):** post and edit comments that
