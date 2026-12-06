@@ -54,6 +54,10 @@ class User:
 class Installation:
     installation_id: int
     name: str
+    # Whether it has a monitoring side; True on servers that predate it.
+    monitoring: bool = True
+    # Its build projects (staff only), each {number, name, running}; [] on servers that predate them.
+    projects: list[dict] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -62,6 +66,8 @@ class Installation:
         return cls(
             installation_id=d.pop("installation_id"),
             name=d.pop("name"),
+            monitoring=_pop(d, "monitoring", True),
+            projects=_pop(d, "projects") or [],
             extra=d,
         )
 
@@ -542,3 +548,128 @@ class Conditional:
     @property
     def not_modified(self) -> bool:
         return self.data is None
+
+
+# --- Build (construction works). Dates are ISO strings; quantities the server's decimal strings ("1.50").
+
+
+def _from(cls, d: dict, **nested):
+    """Known fields from `d` (absent, or null on a field with a non-null default → the default), the rest in
+    `extra` when the class has one; `nested` parses some fields."""
+    import dataclasses
+
+    d = dict(d)
+    kw = {}
+    names = {f.name: f for f in dataclasses.fields(cls)}
+    for name, f in names.items():
+        if name == "extra" or name not in d:
+            continue
+        v = d.pop(name)
+        has_default = f.default is not dataclasses.MISSING or f.default_factory is not dataclasses.MISSING
+        if v is None and has_default and f.default is not None:
+            continue
+        kw[name] = nested[name](v) if name in nested and v is not None else v
+    if "extra" in names:
+        kw["extra"] = d
+    return cls(**kw)
+
+
+@dataclass
+class BuildProject:
+    number: int
+    name: str
+    closed_on: str | None = None
+    running: bool = False
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "BuildProject":
+        return _from(cls, d)
+
+
+@dataclass
+class BuildTask:
+    """One schedule row. `links` [{predecessor_uuid, kind, lag_days}], `tone` 0-9 (its trade's place in
+    BuildSchedule.trades), `on_site` "now" | "soon" | None; all three empty/None on older servers.
+    The rest of the row (section, zone, slack, baseline…) is in `extra`."""
+
+    uuid: str
+    wbs: str
+    kind: str
+    start: str
+    end: str
+    name: str = ""
+    parent_uuid: str | None = None
+    trade: str = ""
+    quantity: str | None = None
+    unit: str = ""
+    days: int = 0
+    predecessors: str = ""
+    not_before: str | None = None
+    fixed_start: str | None = None
+    deadline: str | None = None
+    notes: str = ""
+    crew: int | None = None
+    percent: float = 0.0
+    done_quantity: str | None = None
+    status: str = ""
+    critical: bool = False
+    links: list[dict] = field(default_factory=list)
+    tone: int | None = None
+    actual_start: str | None = None
+    on_site: str | None = None
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "BuildTask":
+        return _from(cls, d)
+
+
+@dataclass
+class BuildSchedule:
+    today: str
+    tasks: list[BuildTask]
+    project: dict | None = None  # {number, name, running}; None on older servers
+    working_days: str = "1111110"  # Monday first, "1" a working day
+    holidays: list[str] = field(default_factory=list)
+    trades: list[str] = field(default_factory=list)
+    start: str | None = None
+    end: str | None = None
+    percent: float = 0.0
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "BuildSchedule":
+        return _from(cls, d, tasks=lambda ts: [BuildTask.from_dict(t) for t in ts])
+
+
+@dataclass
+class BuildChange:
+    """A change's answer: the schedule as it now stands, the task it made or moved (None after a delete or an
+    undo) and its undo {token, label} (pass the token to build.undo within ten minutes)."""
+
+    schedule: BuildSchedule
+    task_uuid: str | None = None
+    undo: dict | None = None
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "BuildChange":
+        return cls(schedule=BuildSchedule.from_dict(d["schedule"]), task_uuid=d.get("task_uuid"), undo=d.get("undo"))
+
+
+@dataclass
+class BuildProgress:
+    """One progress-log entry: a minus quantity corrects, none marked the task done."""
+
+    uuid: str
+    task_uuid: str
+    done_on: str
+    created_at: str
+    quantity: str | None = None
+    zone_uuid: str | None = None
+    note: str = ""
+    created_by: str = ""
+    photo_urls: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "BuildProgress":
+        return _from(cls, d)
