@@ -163,7 +163,7 @@ class WorkOrders internal constructor(
     private fun path(suffix: String) = installationPath(installationId, "/work-orders$suffix")
 
     /**
-     * Newest first. [status] is `active` (open or in progress), `open`, `in_progress`, `done`, `verified`,
+     * Newest first; only the active ones unless asked. [status] is `active` (open or in progress), `open`, `in_progress`, `done`, `verified`,
      * `cancelled` or `all`; [priority] `urgent`, `normal` or `planned`; [since] an ISO 8601 datetime (then oldest
      * change first, inclusive: dedupe on uuid).
      */
@@ -191,10 +191,14 @@ class WorkOrders internal constructor(
      * caller, who may only raise on their own note ([AuthException] otherwise). Safe to repeat: a note already one
      * answers 200.
      */
-    suspend fun create(commentId: Int, priority: String? = null): WorkOrderCreated =
+    suspend fun createFromComment(commentId: Int, priority: String? = null): WorkOrderCreated =
         create(WorkOrderBody(commentId = commentId, priority = priority))
 
-    /** Post [body] (rich text, as a comment's) on the asset's thread and make it a work order. */
+    /**
+     * Post [body] (rich text, as a comment's) on the asset's thread and make it a work order. Not safe to repeat: a
+     * second call posts a second note. A caller that retries posts the note itself with a uuid, then
+     * [createFromComment].
+     */
     suspend fun create(assetId: Int, body: String, priority: String? = null): WorkOrderCreated =
         create(WorkOrderBody(assetId = assetId, body = body, priority = priority))
 

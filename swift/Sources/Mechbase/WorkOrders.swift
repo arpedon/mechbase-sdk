@@ -265,7 +265,7 @@ public final class WorkOrders: Sendable {
         self.scope = InstallationScope(http: http, installationId: installationId)
     }
 
-    /// Newest first. `status` is `active` (open or in progress), `open`, `in_progress`, `done`, `verified`,
+    /// Newest first; only the active ones unless asked. `status` is `active` (open or in progress), `open`, `in_progress`, `done`, `verified`,
     /// `cancelled` or `all`; `priority` `urgent`, `normal` or `planned`; `since` an ISO 8601 datetime (then
     /// oldest change first, inclusive: dedupe on uuid).
     public func list(status: String = "active", priority: String? = nil, assetId: Int? = nil, since: String? = nil,
@@ -300,6 +300,8 @@ public final class WorkOrders: Sendable {
     }
 
     /// Post `body` (rich text, as a comment's) on the asset's thread and make it a work order.
+    /// Not safe to repeat: a second call posts a second note. A caller that retries posts the note itself
+    /// with a uuid, then `create(commentId:)`.
     public func create(assetId: Int, body: String, priority: String? = nil) async throws -> WorkOrderCreated {
         try await create(CreateBody(asset_id: assetId, body: body, priority: priority))
     }

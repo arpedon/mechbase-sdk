@@ -117,7 +117,7 @@ class WorkOrdersTest {
 
     @Test fun create_on_comment_201_is_created() = runBlocking {
         server.enqueue(json(full, 201))
-        val (wo, created) = inst.workOrders.create(commentId = 301, priority = "urgent")
+        val (wo, created) = inst.workOrders.createFromComment(commentId = 301, priority = "urgent")
         val rec = server.takeRequest()
         assertEquals("POST", rec.method)
         assertEquals("/api/installations/7/work-orders/", rec.path)

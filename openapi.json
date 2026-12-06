@@ -17804,8 +17804,8 @@
     },
     "/api/installations/{installation_id}/attachments/": {
       "post": {
-        "operationId": "api_attachments_router_upload_attachment",
-        "summary": "Upload a file for a note",
+        "operationId": "api_registry_router_upload_note_attachment",
+        "summary": "Upload a photo for a note",
         "parameters": [
           {
             "in": "path",
@@ -17823,7 +17823,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UploadedAttachmentOut"
+                  "$ref": "#/components/schemas/NoteAttachmentOut"
                 }
               }
             }
@@ -17833,7 +17833,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/UploadedAttachmentOut"
+                  "$ref": "#/components/schemas/NoteAttachmentOut"
                 }
               }
             }
@@ -17869,9 +17869,9 @@
             }
           }
         },
-        "description": "An image (JPEG, PNG, HEIC, WebP; at most 10 MB) to put in a note's rich text: send `url` as an <img src>. `uuid` is client-minted: a retry with the same uuid by the same user returns the same file (200). 422 for a non-image or an oversize file.",
+        "description": "Stores one image (JPEG, PNG, HEIC/HEIF or WebP, at most 10 MB) for a note body, as the web composer's uploads are. Put `url` in the body as `<figure class=\"attachment attachment--preview\"><img src=\"URL\"></figure>` and post the note through the comments API; it comes back absolute and signed. `uuid` is client-minted: the same caller resending it gets the stored file back (200). People only: a service token is a 403.",
         "tags": [
-          "attachments"
+          "registry"
         ],
         "requestBody": {
           "content": {
@@ -17903,6 +17903,9 @@
         "security": [
           {
             "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
           }
         ]
       }
@@ -34024,15 +34027,15 @@
         "title": "BuildUndoIn",
         "type": "object"
       },
-      "UploadedAttachmentOut": {
+      "NoteAttachmentOut": {
         "properties": {
           "url": {
-            "description": "The file's media path, e.g. /media/prose/\u2026: the value for a note's <img src>.",
+            "description": "MEDIA_URL-relative; put it in a note body as <img src>.",
             "title": "Url",
             "type": "string"
           },
           "name": {
-            "description": "The uploaded file's original name.",
+            "description": "The uploaded file's name.",
             "title": "Name",
             "type": "string"
           }
@@ -34041,7 +34044,7 @@
           "url",
           "name"
         ],
-        "title": "UploadedAttachmentOut",
+        "title": "NoteAttachmentOut",
         "type": "object"
       }
     },
