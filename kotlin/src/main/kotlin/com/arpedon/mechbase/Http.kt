@@ -143,6 +143,18 @@ internal class Http(
         }
     }
 
+    /** [postJson] that also hands back the status code, for creates that answer 201 or 200. */
+    suspend fun <T> postJsonWithStatus(
+        path: String,
+        payload: JsonElement,
+        serializer: KSerializer<T>,
+    ): Pair<T, Int> = withContext(Dispatchers.IO) {
+        val rb = SDK_JSON.encodeToString(JsonElement.serializer(), payload).toRequestBody(JSON_MEDIA)
+        ok.newCall(baseRequest(buildUrl(path, null)).post(rb).build()).execute().use { resp ->
+            SDK_JSON.decodeFromString(serializer, handle(resp)) to resp.code
+        }
+    }
+
     suspend fun <T> sendJson(
         method: String,
         path: String,
@@ -206,7 +218,9 @@ internal class Http(
     ): T = withContext(Dispatchers.IO) {
         val mb = MultipartBody.Builder().setType(MultipartBody.FORM)
         fields.forEach { (k, v) -> mb.addFormDataPart(k, v) }
-        files.forEach { mf -> mb.addFormDataPart(mf.fieldName, mf.filename, mf.file.asRequestBody(OCTET_MEDIA)) }
+        files.forEach { mf ->
+            mb.addFormDataPart(mf.fieldName, mf.filename, mf.file.asRequestBody(mf.mimeType?.toMediaType() ?: OCTET_MEDIA))
+        }
         val builder = baseRequest(buildUrl(path, null)).post(mb.build())
         headers.forEach { (k, v) -> builder.header(k, v) }
         ok.newCall(builder.build()).execute().use { resp -> SDK_JSON.decodeFromString(serializer, handle(resp)) }
@@ -244,4 +258,6 @@ internal data class MultipartFile(
     val fieldName: String,
     val filename: String,
     val file: File,
+    // Null: application/octet-stream.
+    val mimeType: String? = null,
 )

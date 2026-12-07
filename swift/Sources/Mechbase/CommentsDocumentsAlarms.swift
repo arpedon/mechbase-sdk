@@ -27,12 +27,14 @@ public struct Comment: Codable, Sendable {
     public let editedAt: String?
     public let references: [CommentReference]
     public let isFinding: Bool
+    /// The work order this note is (``WorkOrders/get(number:)``); nil when none, or on an older server.
+    public let workOrderNumber: Int?
     public let editable: Bool
 
     enum CodingKeys: String, CodingKey {
         case id, uuid, body, references, editable
         case bodyText = "body_text", authorName = "author_name", createdAt = "created_at"
-        case editedAt = "edited_at", isFinding = "is_finding"
+        case editedAt = "edited_at", isFinding = "is_finding", workOrderNumber = "work_order_number"
     }
 
     public init(from decoder: Decoder) throws {
@@ -47,6 +49,7 @@ public struct Comment: Codable, Sendable {
         self.editedAt = try c.decodeIfPresent(String.self, forKey: .editedAt)
         self.references = (try? c.decode([CommentReference].self, forKey: .references)) ?? []
         self.isFinding = (try? c.decode(Bool.self, forKey: .isFinding)) ?? false
+        self.workOrderNumber = (try? c.decodeIfPresent(Int.self, forKey: .workOrderNumber)) ?? nil
         self.editable = (try? c.decode(Bool.self, forKey: .editable)) ?? false
     }
 }

@@ -17,6 +17,8 @@ class Installation internal constructor(
     val sections: Sections = Sections(http, installationId)
     val zones: Zones = Zones(http, installationId)
     val findings: Findings = Findings(http, installationId)
+    val workOrders: WorkOrders = WorkOrders(http, installationId)
+    val attachments: Attachments = Attachments(http, installationId)
     val exports: Exports = Exports(http, installationId)
     val comments: Comments = Comments(http, installationId)
     val documents: Documents = Documents(http, installationId)

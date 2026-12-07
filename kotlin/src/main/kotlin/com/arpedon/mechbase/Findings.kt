@@ -37,6 +37,8 @@ data class Finding(
     @SerialName("measurement_external_id") val measurementExternalId: String? = null,
     @SerialName("measurement_timestamp") val measurementTimestamp: String? = null,
     @SerialName("web_url") val webUrl: String = "",
+    /** The Mechbase work order raised from it ([WorkOrders.get]); null when none, or on an older server. */
+    @SerialName("work_order_number") val workOrderNumber: Int? = null,
 )
 
 /** One page of findings; pass [nextCursor] back as `cursor` until it is null. */

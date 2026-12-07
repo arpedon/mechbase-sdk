@@ -12,6 +12,8 @@ public struct Finding: Codable, Sendable {
     public let comment: String
     public let evidence: JSONValue
     public let workOrderRef: String
+    /// The Mechbase work order raised from it (``WorkOrders/get(number:)``); nil when none, or on an older server.
+    public let workOrderNumber: Int?
     public let acknowledgedAt: String?
     public let closedAt: String?
     public let createdAt: String
@@ -35,7 +37,7 @@ public struct Finding: Codable, Sendable {
         case uuid, status, severity, comment, evidence
         case faultType = "fault_type", faultTypeDisplay = "fault_type_display"
         case recommendedAction = "recommended_action", dueBy = "due_by"
-        case workOrderRef = "work_order_ref", acknowledgedAt = "acknowledged_at", closedAt = "closed_at"
+        case workOrderRef = "work_order_ref", workOrderNumber = "work_order_number", acknowledgedAt = "acknowledged_at", closedAt = "closed_at"
         case createdAt = "created_at", updatedAt = "updated_at", createdBy = "created_by"
         case assetId = "asset_id", assetExternalId = "asset_external_id", assetName = "asset_name"
         case pointId = "point_id", pointExternalId = "point_external_id"
@@ -57,6 +59,7 @@ public struct Finding: Codable, Sendable {
         self.comment = str(.comment)
         self.evidence = (try? c.decode(JSONValue.self, forKey: .evidence)) ?? .object([:])
         self.workOrderRef = str(.workOrderRef)
+        self.workOrderNumber = (try? c.decodeIfPresent(Int.self, forKey: .workOrderNumber)) ?? nil
         self.acknowledgedAt = try c.decodeIfPresent(String.self, forKey: .acknowledgedAt)
         self.closedAt = try c.decodeIfPresent(String.self, forKey: .closedAt)
         self.createdAt = try c.decode(String.self, forKey: .createdAt)

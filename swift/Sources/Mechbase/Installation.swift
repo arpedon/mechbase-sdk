@@ -11,6 +11,8 @@ public final class Installation: Sendable {
     public let sections: Sections
     public let zones: Zones
     public let findings: Findings
+    public let workOrders: WorkOrders
+    public let attachments: Attachments
     public let exports: Exports
     public let comments: Comments
     public let documents: Documents
@@ -34,6 +36,8 @@ public final class Installation: Sendable {
         self.sections = Sections(http: http, installationId: installationId)
         self.zones = Zones(http: http, installationId: installationId)
         self.findings = Findings(http: http, installationId: installationId)
+        self.workOrders = WorkOrders(http: http, installationId: installationId)
+        self.attachments = Attachments(http: http, installationId: installationId)
         self.exports = Exports(http: http, installationId: installationId)
         self.comments = Comments(http: http, installationId: installationId)
         self.documents = Documents(http: http, installationId: installationId)

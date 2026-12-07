@@ -94,6 +94,14 @@ final class HTTPClient: Sendable {
         return try await send(req)
     }
 
+    /// `postJSON` that also hands back the status code, for creates that answer 201 or 200.
+    func postJSONWithStatus<T: Decodable, B: Encodable>(_ path: String, body: B, as: T.Type) async throws -> (T, Int) {
+        var req = makeRequest("POST", url(path: path))
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try encoder.encode(body)
+        return try await sendWithStatus(req)
+    }
+
     func putJSON<T: Decodable, B: Encodable>(_ path: String, body: B, as: T.Type) async throws -> T {
         var req = makeRequest("PUT", url(path: path))
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -161,6 +169,10 @@ final class HTTPClient: Sendable {
     static let gatewayRetryDelays: [Duration] = [.milliseconds(500), .milliseconds(1500)]
 
     private func send<T: Decodable>(_ req: URLRequest) async throws -> T {
+        try await sendWithStatus(req).0
+    }
+
+    private func sendWithStatus<T: Decodable>(_ req: URLRequest) async throws -> (T, Int) {
         var attempt = 0
         while true {
             let data: Data
@@ -177,14 +189,14 @@ final class HTTPClient: Sendable {
             if (200..<300).contains(status) {
                 if T.self == RawData.self {
                     // swiftlint:disable:next force_cast
-                    return RawData(data: data) as! T
+                    return (RawData(data: data) as! T, status)
                 }
                 if T.self == EmptyResponse.self {
                     // swiftlint:disable:next force_cast
-                    return EmptyResponse() as! T
+                    return (EmptyResponse() as! T, status)
                 }
                 do {
-                    return try decoder.decode(T.self, from: data)
+                    return (try decoder.decode(T.self, from: data), status)
                 } catch {
                     throw MechbaseError.transport(error)
                 }

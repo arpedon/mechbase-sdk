@@ -17801,6 +17801,114 @@
           }
         ]
       }
+    },
+    "/api/installations/{installation_id}/attachments/": {
+      "post": {
+        "operationId": "api_registry_router_upload_note_attachment",
+        "summary": "Upload a photo for a note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteAttachmentOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteAttachmentOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stores one image (JPEG, PNG, HEIC/HEIF or WebP, at most 10 MB) for a note body, as the web composer's uploads are. Put `url` in the body as `<figure class=\"attachment attachment--preview\"><img src=\"URL\"></figure>` and post the note through the comments API; it comes back absolute and signed. `uuid` is client-minted: the same caller resending it gets the stored file back (200). People only: a service token is a 403.",
+        "tags": [
+          "registry"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "format": "uuid",
+                    "title": "Uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "uuid"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -33917,6 +34025,26 @@
           "token"
         ],
         "title": "BuildUndoIn",
+        "type": "object"
+      },
+      "NoteAttachmentOut": {
+        "properties": {
+          "url": {
+            "description": "MEDIA_URL-relative; put it in a note body as <img src>.",
+            "title": "Url",
+            "type": "string"
+          },
+          "name": {
+            "description": "The uploaded file's name.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "name"
+        ],
+        "title": "NoteAttachmentOut",
         "type": "object"
       }
     },
