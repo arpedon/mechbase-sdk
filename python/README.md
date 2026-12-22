@@ -62,6 +62,10 @@ mechbase point show 2                # running, stale, alarm limits, last 7 days
 mechbase findings --status open      # diagnosed faults
 mechbase finding ack <uuid> --wo WO-1234
 mechbase finding close <uuid>
+mechbase work-orders                 # open and in progress (--status all, --priority urgent, --asset 5)
+mechbase work-order show 12          # its note, evidence, history and the moves you may make
+mechbase work-order new 5 "Coupling guard loose" --priority urgent   # or: --comment <id>
+mechbase work-order move 12 done --outcome bearing
 mechbase export measurements --point 2 -o readings.csv   # also events, inspections; --format parquet
 mechbase photo add point 2 pump.jpg  # or: photo add asset 1 …, photo delete point 2 <uuid>
 mechbase logout                      # revokes the stored token

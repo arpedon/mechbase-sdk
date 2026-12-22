@@ -511,6 +511,8 @@ class Finding:
     due_by: str | None = None
     # The reading's number on its point (measurements.get(point_id, point_sequence)); None when none.
     point_sequence: int | None = None
+    # The Mechbase work order raised from it (work_orders.get); None when none, or on an older server.
+    work_order_number: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
@@ -533,6 +535,107 @@ class Finding:
             comment=d.pop("comment", "") or "",
             due_by=d.pop("due_by", None),
             point_sequence=d.pop("point_sequence", None),
+            work_order_number=d.pop("work_order_number", None),
+            extra=d,
+        )
+
+
+@dataclass
+class WorkOrder:
+    """A work order: a note on an asset's thread. Offer the moves in `allowed_moves`, never work them out."""
+
+    uuid: str
+    # Per installation, from 1: the number people quote.
+    number: int
+    # open, in_progress, done, verified or cancelled.
+    status: str
+    # urgent, normal or planned.
+    priority: str = "normal"
+    # manual, finding, check, request or planned.
+    source: str = ""
+    # The note it is: its first line, rich text (media URLs absolute) and plain text.
+    comment_id: int | None = None
+    title: str = ""
+    body: str = ""
+    body_text: str = ""
+    # Files and photos in the note, in order: {url, image, name}.
+    attachments: list[dict] = field(default_factory=list)
+    asset_id: int | None = None
+    asset_external_id: str | None = None
+    asset_name: str = ""
+    # When source is finding: the diagnosis it was raised on.
+    finding: Finding | None = None
+    finding_uuid: str | None = None
+    # The asset status change it answers: {event_id, at, status, trigger_type, trigger_point_id, trigger_name,
+    # trigger_reason}.
+    alarm: dict | None = None
+    # What the work found (see WorkOrders.OUTCOMES); "" when not said.
+    outcome: str = ""
+    # Email of the assignee.
+    assignee: str | None = None
+    assignee_id: int | None = None
+    # ISO date.
+    due_on: str | None = None
+    overdue: bool = False
+    done_at: str | None = None
+    verified_at: str | None = None
+    created_at: str = ""
+    updated_at: str = ""
+    created_by: str | None = None
+    # Each point the note references: {point_id, point_name, metric, metric_label, before, after, verdict
+    # ("", waiting, fixed, not_fixed), web_url}; before/after are readings {value, limit, unit, display, ...}.
+    evidence: list[dict] = field(default_factory=list)
+    # Its twin in the client's CMMS: aimms, api or "" until linked; its number and status there.
+    cmms: str = ""
+    cmms_ref: str = ""
+    cmms_status: str = ""
+    # The statuses the caller may move it to.
+    allowed_moves: list[str] = field(default_factory=list)
+    web_url: str = ""
+    # The history, oldest first; None in a list: {uuid, kind, from_status, to_status, comment_id, created_at,
+    # created_by, note, via_cmms}.
+    events: list[dict] | None = None
+    # The rest: discipline, item_response_uuid, under_warranty, supplier, cmms_synced_at, cmms_error, ...
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "WorkOrder":
+        d = dict(d)
+        finding = d.pop("finding", None)
+        return cls(
+            uuid=d.pop("uuid"),
+            number=d.pop("number"),
+            status=d.pop("status"),
+            priority=d.pop("priority", None) or "normal",
+            source=d.pop("source", None) or "",
+            comment_id=d.pop("comment_id", None),
+            title=d.pop("title", None) or "",
+            body=d.pop("body", None) or "",
+            body_text=d.pop("body_text", None) or "",
+            attachments=d.pop("attachments", None) or [],
+            asset_id=d.pop("asset_id", None),
+            asset_external_id=d.pop("asset_external_id", None),
+            asset_name=d.pop("asset_name", None) or "",
+            finding=Finding.from_dict(finding) if finding else None,
+            finding_uuid=d.pop("finding_uuid", None),
+            alarm=d.pop("alarm", None),
+            outcome=d.pop("outcome", None) or "",
+            assignee=d.pop("assignee", None),
+            assignee_id=d.pop("assignee_id", None),
+            due_on=d.pop("due_on", None),
+            overdue=bool(d.pop("overdue", False)),
+            done_at=d.pop("done_at", None),
+            verified_at=d.pop("verified_at", None),
+            created_at=d.pop("created_at", None) or "",
+            updated_at=d.pop("updated_at", None) or "",
+            created_by=d.pop("created_by", None),
+            evidence=d.pop("evidence", None) or [],
+            cmms=d.pop("cmms", None) or "",
+            cmms_ref=d.pop("cmms_ref", None) or "",
+            cmms_status=d.pop("cmms_status", None) or "",
+            allowed_moves=d.pop("allowed_moves", None) or [],
+            web_url=d.pop("web_url", None) or "",
+            events=d.pop("events", None),
             extra=d,
         )
 

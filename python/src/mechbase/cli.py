@@ -8,6 +8,7 @@
     mechbase point show 2               # running, stale, alarm limits, last 7 days
     mechbase findings --status open
     mechbase finding ack <uuid> --wo WO-1234
+    mechbase work-orders ; mechbase work-order show 12 ; mechbase work-order move 12 done --outcome bearing
     mechbase export measurements --point 2 -o readings.csv
     mechbase photo add point 2 pump.jpg
     mechbase comment add 1 "Bearing noise after restart" --point 2
@@ -52,6 +53,7 @@ import httpx
 from . import Mechbase
 from ._http import HttpClient
 from .errors import ConflictError, MechbaseError, NotFoundError
+from .resources.work_orders import WorkOrders
 
 STATUS = {1: "good", 2: "elevated", 3: "minor", 4: "major"}
 # Headline values for `readings`; `reading show` prints everything.
@@ -355,6 +357,61 @@ def cmd_finding_set(args, cfg):
     print(f"{f.asset_name} · {f.fault_type_display or f.fault_type}: {f.status}" + (f" ({f.work_order_ref})" if f.work_order_ref else ""))
 
 
+def cmd_work_orders(args, cfg):
+    inst = _inst(args, cfg, _client(cfg))
+    wos = inst.work_orders.list(status=args.status, priority=args.priority, source=args.source,
+                                asset_id=args.asset, limit=args.limit)
+    if args.json:
+        return _print_json([dataclasses.asdict(w) for w in wos])
+    rows = [{"no": w.number, "status": w.status, "priority": w.priority, "asset": w.asset_name, "title": w.title,
+             "due": (w.due_on or "") + (" overdue" if w.overdue else ""), "assignee": w.assignee or "",
+             "cmms": w.cmms_ref} for w in wos]
+    _out(args, rows, ["no", "status", "priority", "asset", "title", "due", "assignee", "cmms"])
+
+
+def cmd_work_order_show(args, cfg):
+    w = _inst(args, cfg, _client(cfg)).work_orders.get(args.number)
+    if args.json:
+        return _print_json(dataclasses.asdict(w))
+    print(f"#{w.number} · {w.asset_name} · {w.priority} · {w.status.upper()}")
+    print(f"  {w.body_text.strip()}")
+    for label, value in (("source", w.source), ("fault", w.finding and w.finding.fault_type_display), ("due", w.due_on),
+                         ("assignee", w.assignee), ("outcome", w.outcome), ("cmms", f"{w.cmms_ref} {w.cmms_status}".strip()),
+                         ("next", ", ".join(w.allowed_moves)), ("web", w.web_url)):
+        if value:
+            print(f"  {label:<9}  {value}")
+    for e in w.evidence:
+        before, after = (e.get("before") or {}).get("display"), (e.get("after") or {}).get("display")
+        print(f"  {e['point_name']} {e['metric_label']}: {before or 'no reading'}" + (f" → {after}" if after else "")
+              + (f" ({e['verdict'].replace('_', ' ')})" if e.get("verdict") else ""))
+    for ev in w.events or []:
+        what = f"{ev['kind']} {ev['to_status']}".replace("_", " ").strip()
+        print(f"  {ev['created_at'][:16].replace('T', ' ')}  {what}" + (f": {ev['note']}" if ev.get("note") else "")
+              + (f" ({ev['created_by']})" if ev.get("created_by") else ""))
+
+
+def cmd_work_order_new(args, cfg):
+    inst = _inst(args, cfg, _client(cfg))
+    if args.comment:
+        if args.asset or args.text:
+            sys.exit("Give --comment, or an asset and a text, not both.")
+        res = inst.work_orders.create_from_comment(args.comment, priority=args.priority)
+    elif args.asset and args.text:
+        res = inst.work_orders.create(args.asset, f"<div>{html.escape(args.text)}</div>", priority=args.priority)
+    else:
+        sys.exit("Give an asset and a text, or --comment <id>.")
+    w = res.work_order
+    if args.json:
+        return _print_json({**dataclasses.asdict(w), "created": res.created})
+    print(f"Opened work order #{w.number} on {w.asset_name}." if res.created
+          else f"Already open for the same cause: work order #{w.number} on {w.asset_name}.")
+
+
+def cmd_work_order_move(args, cfg):
+    w = _inst(args, cfg, _client(cfg)).work_orders.set_status(args.number, args.status, outcome=args.outcome)
+    _print_json(dataclasses.asdict(w)) if args.json else print(f"Work order #{w.number} · {w.asset_name}: {w.status}")
+
+
 def cmd_export(args, cfg):
     if args.dataset != "measurements" and (args.asset or args.point):
         sys.exit("--asset and --point only filter the measurements export.")
@@ -402,6 +459,8 @@ def cmd_comments(args, cfg):
         refs = ", ".join(f"point {r['point_id']}" + (f" reading {r['point_sequence']}" if r.get("point_sequence") else "")
                          for r in c["references"])
         tags = " · finding" if c["is_finding"] else ""
+        if c.get("work_order_number"):
+            tags += f" · work order #{c['work_order_number']}"
         print(f"#{c['id']} {c['created_at'][:16].replace('T', ' ')} {c['author_name']}{tags}" + (f" ({refs})" if refs else ""))
         print(f"  {c['body_text'].strip()}")
 
@@ -1492,6 +1551,30 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--due", help="due date (YYYY-MM-DD)")
     s.add_argument("--hz", type=float, help="the spectrum line it is about")
     s.set_defaults(fn=cmd_finding_new)
+
+    s = sub.add_parser("work-orders", parents=[common], help="list work orders (open and in progress by default)")
+    s.add_argument("--status", choices=["active", *WorkOrders.STATUSES, "all"], default="active")
+    s.add_argument("--priority", choices=WorkOrders.PRIORITIES)
+    s.add_argument("--source", choices=WorkOrders.SOURCES)
+    s.add_argument("--asset", type=int)
+    s.add_argument("-n", "--limit", type=int, default=50)
+    s.set_defaults(fn=cmd_work_orders)
+
+    wo = sub.add_parser("work-order", help="one work order").add_subparsers(dest="action", required=True)
+    s = wo.add_parser("show", parents=[common], help="its note, evidence and history")
+    s.add_argument("number", type=int)
+    s.set_defaults(fn=cmd_work_order_show)
+    s = wo.add_parser("new", parents=[common], help="raise one: an asset and a text, or an existing note")
+    s.add_argument("asset", type=int, nargs="?", help="asset id")
+    s.add_argument("text", nargs="?")
+    s.add_argument("--comment", type=int, help="make this note one instead (id from `mechbase comments`)")
+    s.add_argument("--priority", choices=WorkOrders.PRIORITIES)
+    s.set_defaults(fn=cmd_work_order_new)
+    s = wo.add_parser("move", parents=[common], help="move it on (`show` lists the moves you may make)")
+    s.add_argument("number", type=int)
+    s.add_argument("status", choices=WorkOrders.STATUSES)
+    s.add_argument("--outcome", choices=WorkOrders.OUTCOMES, help="with done: what the work found")
+    s.set_defaults(fn=cmd_work_order_move)
 
     s = sub.add_parser("export", parents=[common], help="export a dataset to a file")
     s.add_argument("dataset", choices=["measurements", "events", "inspections"])
