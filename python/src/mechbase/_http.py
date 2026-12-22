@@ -139,6 +139,11 @@ class HttpClient:
             return response.content
         return self._handle(response)
 
+    def post_with_status(self, path: str, *, json: Any = None) -> tuple[Any, int]:
+        """POST that also hands back the status code, for creates that answer 201 or 200."""
+        response = self._send("POST", path, json=json)
+        return self._handle(response), response.status_code
+
     def conditional(self, path: str, *, etag: str | None = None, params: dict | None = None):
         """GET with If-None-Match: (body, etag), or (None, etag) when the server answers 304."""
         response = self._send("GET", path, params=params, headers={"If-None-Match": etag} if etag else None)

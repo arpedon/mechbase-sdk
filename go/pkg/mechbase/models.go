@@ -128,13 +128,44 @@ type ItemResponse struct {
 	CreatedAt     time.Time      `json:"created_at"`
 }
 
-// RouteDetail is a raw route payload (items + metadata) returned by Routes.Get.
+// MeasurementLimit is the alarm limit a numerical route item is judged against;
+// a nil threshold is unset.
+type MeasurementLimit struct {
+	Minor     *float64 `json:"minor"`
+	Major     *float64 `json:"major"`
+	Direction string   `json:"direction"` // high | low
+	Unit      string   `json:"unit"`
+}
+
+// RouteItem is one check of a route. Config is a loose blob per ItemType.
+type RouteItem struct {
+	UUID               string         `json:"uuid"`
+	CheckID            *int           `json:"check_id"`
+	Label              string         `json:"label"`
+	ItemType           string         `json:"item_type"`
+	AssetID            *int           `json:"asset_id"`
+	ZoneID             *int           `json:"zone_id"`
+	ZoneName           *string        `json:"zone_name"`
+	MeasurementPointID *int           `json:"measurement_point_id"`
+	Config             map[string]any `json:"config"`
+	// Instructions are the legacy ordered steps; InstructionsHTML is what the
+	// technician reads: the item's own (HasOwnInstructions) or its point's.
+	Instructions       []string          `json:"instructions"`
+	InstructionsHTML   string            `json:"instructions_html"`
+	HasOwnInstructions bool              `json:"has_own_instructions"`
+	Unit               string            `json:"unit"`
+	Subchecks          []string          `json:"subchecks"`
+	ReferenceImageURL  *string           `json:"reference_image_url"`
+	Limit              *MeasurementLimit `json:"limit"`
+}
+
+// RouteDetail is a route with its items, returned by Routes.Get.
 type RouteDetail struct {
-	UUID        string           `json:"uuid"`
-	Name        string           `json:"name"`
-	Description string           `json:"description"`
-	Items       []map[string]any `json:"items"`
-	Extra       map[string]any   `json:"-"`
+	UUID        string         `json:"uuid"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Items       []RouteItem    `json:"items"`
+	Extra       map[string]any `json:"-"`
 }
 
 // Section is a registry section.
@@ -263,32 +294,37 @@ type LegacyRedirects struct {
 
 // Finding is a diagnostic finding.
 type Finding struct {
-	UUID                  string         `json:"uuid"`
-	Status                string         `json:"status"`
-	FaultType             string         `json:"fault_type"`
-	FaultTypeDisplay      string         `json:"fault_type_display"`
-	Severity              string         `json:"severity"`
-	RecommendedAction     string         `json:"recommended_action"`
-	DueBy                 *string        `json:"due_by"`
-	Comment               string         `json:"comment"`
-	Evidence              map[string]any `json:"evidence"`
-	WorkOrderRef          string         `json:"work_order_ref"`
-	AcknowledgedAt        *time.Time     `json:"acknowledged_at"`
-	ClosedAt              *time.Time     `json:"closed_at"`
-	CreatedAt             time.Time      `json:"created_at"`
-	UpdatedAt             time.Time      `json:"updated_at"`
-	CreatedBy             *string        `json:"created_by"`
-	AssetID               *int           `json:"asset_id"`
-	AssetExternalID       *string        `json:"asset_external_id"`
-	AssetName             string         `json:"asset_name"`
-	PointID               *int           `json:"point_id"`
-	PointExternalID       *string        `json:"point_external_id"`
-	PointName             string         `json:"point_name"`
-	PointLocation         string         `json:"point_location"`
-	MeasurementUUID       *string        `json:"measurement_uuid"`
-	MeasurementExternalID *string        `json:"measurement_external_id"`
-	MeasurementTimestamp  *time.Time     `json:"measurement_timestamp"`
-	WebURL                string         `json:"web_url"`
+	UUID              string         `json:"uuid"`
+	Status            string         `json:"status"`
+	FaultType         string         `json:"fault_type"`
+	FaultTypeDisplay  string         `json:"fault_type_display"`
+	Severity          string         `json:"severity"`
+	RecommendedAction string         `json:"recommended_action"`
+	DueBy             *string        `json:"due_by"`
+	Comment           string         `json:"comment"`
+	Evidence          map[string]any `json:"evidence"`
+	ClosingNote       string         `json:"closing_note"`
+	WorkOrderRef      string         `json:"work_order_ref"`
+	AcknowledgedAt    *time.Time     `json:"acknowledged_at"`
+	ClosedAt          *time.Time     `json:"closed_at"`
+	CreatedAt         time.Time      `json:"created_at"`
+	UpdatedAt         time.Time      `json:"updated_at"`
+	CreatedBy         *string        `json:"created_by"`
+	AssetID           *int           `json:"asset_id"`
+	AssetExternalID   *string        `json:"asset_external_id"`
+	AssetName         string         `json:"asset_name"`
+	PointID           *int           `json:"point_id"`
+	PointExternalID   *string        `json:"point_external_id"`
+	PointName         string         `json:"point_name"`
+	PointLocation     string         `json:"point_location"`
+	// PointSequence is the reading's number on its point.
+	PointSequence *int `json:"point_sequence"`
+	// WorkOrderNumber is the work order raised from it (WorkOrders.Get).
+	WorkOrderNumber       *int       `json:"work_order_number"`
+	MeasurementUUID       *string    `json:"measurement_uuid"`
+	MeasurementExternalID *string    `json:"measurement_external_id"`
+	MeasurementTimestamp  *time.Time `json:"measurement_timestamp"`
+	WebURL                string     `json:"web_url"`
 }
 
 // FindingsPage is one cursor page of findings.
@@ -340,7 +376,9 @@ type Comment struct {
 	EditedAt   *time.Time         `json:"edited_at"`
 	References []CommentReference `json:"references"`
 	IsFinding  bool               `json:"is_finding"`
-	Editable   bool               `json:"editable"`
+	// WorkOrderNumber is the work order this note is (WorkOrders.Get), nil when none.
+	WorkOrderNumber *int `json:"work_order_number"`
+	Editable        bool `json:"editable"`
 }
 
 // CommentsPage is one offset page of comments.

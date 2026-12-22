@@ -12,7 +12,8 @@ from .resources.measurements import Measurements
 from .resources.overview import Activity, NotificationSettings, Push
 from .resources.registry import Assets, AssetTypes, MeasurementPoints, Sections, Zones
 from .resources.routes import NonConformities, Routes
-from .resources.thread import AlarmRules, Comments, Documents
+from .resources.thread import AlarmRules, Attachments, Comments, Documents
+from .resources.work_orders import WorkOrders
 
 
 class InstallationHandle:
@@ -25,6 +26,7 @@ class InstallationHandle:
         self.alarm_rules = AlarmRules(http, installation_id)
         self.assets = Assets(http, installation_id)
         self.asset_types = AssetTypes(http, installation_id)
+        self.attachments = Attachments(http, installation_id)
         self.bearings = Bearings(http, installation_id)
         self.build = Build(http, installation_id)
         self.comments = Comments(http, installation_id)
@@ -40,6 +42,7 @@ class InstallationHandle:
         self.routes = Routes(http, installation_id)
         self.sections = Sections(http, installation_id)
         self.sources = Sources(http, installation_id)
+        self.work_orders = WorkOrders(http, installation_id)
         self.zones = Zones(http, installation_id)
 
     def _get(self, suffix: str, params: dict | None = None):

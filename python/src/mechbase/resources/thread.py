@@ -13,7 +13,7 @@ class Comments(InstallationScoped):
 
     def list(self, asset_id: int, *, limit: int = 50, offset: int = 0) -> list[dict]:
         """Newest first. Each: id, body, body_text, author_name, created_at, edited_at,
-        references, is_finding, editable (by you)."""
+        references, is_finding, work_order_number (None unless the note is a work order), editable (by you)."""
         return self._http.request("GET", self._path(f"/assets/{asset_id}/comments"),
                                   params={"limit": limit, "offset": offset})["items"]
 
@@ -32,6 +32,15 @@ class Comments(InstallationScoped):
     def delete(self, asset_id: int, comment_id: int) -> None:
         """Only the author may; a finding's note cannot be deleted."""
         self._http.request("DELETE", self._path(f"/assets/{asset_id}/comments/{comment_id}"))
+
+
+class Attachments(InstallationScoped):
+    """Photos for a note's rich text."""
+
+    def upload(self, file, *, uuid: str, filename: str = "photo.jpg") -> dict:
+        """Upload an image (JPEG, PNG, HEIC, WebP; at most 10 MB): {url, name}. Put `url` in the note's
+        `<img src>`. The client-minted `uuid` makes a retry return the same file. Not for service tokens."""
+        return _upload(self._http, self._path("/attachments/"), file, filename, {"uuid": uuid})
 
 
 class Documents(InstallationScoped):

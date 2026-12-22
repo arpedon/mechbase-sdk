@@ -81,6 +81,8 @@ func (c *Client) ForInstallation(id int) *Installation_ {
 		AlarmRules:        &AlarmRules{client: c, iid: id},
 		Devices:           &Devices{client: c, iid: id},
 		Sources:           &Sources{client: c, iid: id},
+		WorkOrders:        &WorkOrders{client: c, iid: id},
+		Attachments:       &Attachments{client: c, iid: id},
 	}
 }
 
@@ -103,6 +105,8 @@ type Installation_ struct {
 	AlarmRules        *AlarmRules
 	Devices           *Devices
 	Sources           *Sources
+	WorkOrders        *WorkOrders
+	Attachments       *Attachments
 }
 
 // LegacyRedirects lists legacy-URL to measurement-point redirects.
@@ -160,17 +164,24 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 
 // doJSONH is doJSON with extra request headers (e.g. X-Idempotency-Key).
 func (c *Client) doJSONH(ctx context.Context, method, path string, query url.Values, headers map[string]string, body any, out any) error {
+	_, err := c.doJSONStatus(ctx, method, path, query, headers, body, out)
+	return err
+}
+
+// doJSONStatus is doJSONH that also returns the status code, for creates that
+// answer 201 or 200.
+func (c *Client) doJSONStatus(ctx context.Context, method, path string, query url.Values, headers map[string]string, body any, out any) (int, error) {
 	var reader io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
 		if err != nil {
-			return fmt.Errorf("mechbase: marshal body: %w", err)
+			return 0, fmt.Errorf("mechbase: marshal body: %w", err)
 		}
 		reader = bytes.NewReader(buf)
 	}
 	req, err := c.newRequest(ctx, method, path, query, reader)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -178,7 +189,7 @@ func (c *Client) doJSONH(ctx context.Context, method, path string, query url.Val
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
-	return c.do(req, out)
+	return c.doStatus(req, out)
 }
 
 // doMultipart performs a multipart POST. fields are form fields; files are
@@ -252,28 +263,33 @@ func (c *Client) newRequest(ctx context.Context, method, path string, query url.
 }
 
 func (c *Client) do(req *http.Request, out any) error {
+	_, err := c.doStatus(req, out)
+	return err
+}
+
+func (c *Client) doStatus(req *http.Request, out any) (int, error) {
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("mechbase: http do: %w", err)
+		return 0, fmt.Errorf("mechbase: http do: %w", err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("mechbase: read body: %w", err)
+		return resp.StatusCode, fmt.Errorf("mechbase: read body: %w", err)
 	}
 	if resp.StatusCode == http.StatusNoContent {
-		return nil
+		return resp.StatusCode, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return newAPIError(resp.StatusCode, raw)
+		return resp.StatusCode, newAPIError(resp.StatusCode, raw)
 	}
 	if out == nil || len(raw) == 0 {
-		return nil
+		return resp.StatusCode, nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
-		return fmt.Errorf("mechbase: decode response: %w", err)
+		return resp.StatusCode, fmt.Errorf("mechbase: decode response: %w", err)
 	}
-	return nil
+	return resp.StatusCode, nil
 }
 
 func newAPIError(status int, raw []byte) *APIError {
