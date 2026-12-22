@@ -94,6 +94,34 @@ class RouteDetailTest {
         assertEquals("/api/installations/2012/routes/route-1", rec.path)
     }
 
+    /** instructions, reference_image_url and limit decode; an item from an older server gets the defaults. */
+    @Test fun detailParsesPointScreenFields() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(
+                """
+                {"uuid": "route-3", "name": "Pumps", "description": "", "section": null, "items": [
+                  {"uuid": "item-new", "check_id": 1, "label": "DE velocity", "item_type": "numerical",
+                   "asset_id": 100, "zone_id": null, "measurement_point_id": 555, "config": {},
+                   "instructions": ["Clean the stud", "Hold 10 s"], "reference_image_url": "https://x.test/ref.jpg",
+                   "limit": {"minor": 4.5, "major": null, "direction": "low", "unit": "mm/s"}},
+                  {"uuid": "item-old", "check_id": 2, "label": "Leaks", "item_type": "pass_fail",
+                   "asset_id": 100, "zone_id": null, "measurement_point_id": null, "config": {}}
+                ]}
+                """.trimIndent(),
+            ),
+        )
+
+        val (new, old) = client.forInstallation(2012).routes.detail("route-3").items
+
+        assertEquals(listOf("Clean the stud", "Hold 10 s"), new.instructions)
+        assertEquals("https://x.test/ref.jpg", new.referenceImageUrl)
+        assertEquals(MeasurementLimit(minor = 4.5, major = null, direction = "low", unit = "mm/s"), new.limit)
+
+        assertEquals(emptyList<String>(), old.instructions)
+        assertNull(old.referenceImageUrl)
+        assertNull(old.limit)
+    }
+
     /** `section` may be absent/null for route-level routes — must not blow up. */
     @Test fun detailToleratesNullSection() = runBlocking {
         server.enqueue(

@@ -34,7 +34,7 @@ func (r *Routes) List(ctx context.Context, opts ListRoutesOptions) ([]Route, err
 	return env.Items, nil
 }
 
-// Get returns the full route detail (including items) as a raw struct.
+// Get returns the full route detail, including its items.
 func (r *Routes) Get(ctx context.Context, routeUUID string) (*RouteDetail, error) {
 	var out RouteDetail
 	if err := r.client.doJSON(ctx, http.MethodGet, pathf(r.iid, fmt.Sprintf("/routes/%s", routeUUID)), nil, nil, &out); err != nil {
