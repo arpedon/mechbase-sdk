@@ -211,7 +211,7 @@
             }
           }
         },
-        "description": "For the apps' in-app browser: open `url` within 60 s and the browser is signed in as the token's user, then lands on `next`. The link works once, and dies with this token. `next` is a path on this site (\"/2012/assets/5/\"), an absolute URL on this host, or an `https://` URL of an http device tunnel the user may open; anything else is 422. Only a user's own unscoped bearer token may call this: a browser session, a service or MaintNode device token, an installation-scoped token or an inactive user gets 403. Limited to 10 links a minute per user (429 with Retry-After).",
+        "description": "For the apps' in-app browser: open `url` within 60 s and the browser is signed in as the token's user, then lands on `next`. The link works once, and dies with this token. `next` is a path on this site (\"/2012/assets/5/\"), an absolute URL on this host, or an `https://` URL of an http device tunnel the user may open; anything else is 422. Only a user's own unscoped bearer token may call this: a browser session, a service or MaintNode device token, an installation-scoped token, an MCP client's OAuth token or an inactive user gets 403. Limited to 10 links a minute per user (429 with Retry-After).",
         "tags": [
           "auth"
         ],
@@ -3379,6 +3379,114 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CommentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          },
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
+    "/api/installations/{installation_id}/attachments/": {
+      "post": {
+        "operationId": "api_registry_router_upload_note_attachment",
+        "summary": "Upload a photo for a note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "installation_id",
+            "schema": {
+              "title": "Installation Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteAttachmentOut"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteAttachmentOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Stores one image (JPEG, PNG, HEIC/HEIF or WebP, at most 10 MB) for a note body, as the web composer's uploads are. Put `url` in the body as `<figure class=\"attachment attachment--preview\"><img src=\"URL\"></figure>` and post the note through the comments API; it comes back absolute and signed. `uuid` is client-minted: the same caller resending it gets the stored file back (200). People only: a service token is a 403.",
+        "tags": [
+          "registry"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "title": "File",
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "format": "uuid",
+                    "title": "Uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "uuid"
+                ],
+                "title": "MultiPartBodyParams",
+                "type": "object"
               }
             }
           },
@@ -6986,6 +7094,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImplausibleReadingOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Content",
             "content": {
@@ -7072,6 +7190,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImplausibleReadingOut"
                 }
               }
             }
@@ -8831,7 +8959,7 @@
             }
           }
         },
-        "description": "A check that past runs answered is archived instead, so their reports keep it.",
+        "description": "A check that past runs answered is archived instead: its answers stay stored, but drop out of those runs' reports, counts and alerts.",
         "tags": [
           "routes"
         ],
@@ -12222,7 +12350,7 @@
             }
           }
         },
-        "description": "Findings recorded by analysts, with their evidence and work-order state. Browse is newest-first. Pass ?since=<ISO-8601> for a CMMS sync: rows whose updated_at is at or after it, oldest change first, so a status change re-emits the row. The watermark is inclusive: dedupe on uuid. Filter by status (open|acknowledged|closed) and by asset or point, either by id or by external_id. Walk pages via next_cursor.",
+        "description": "Findings recorded by analysts, with their evidence and work-order state. For a CMMS sync, pull work orders instead (GET .../work-orders/?since=&status=all): an Urgent or Plan finding raises its work order at once and is acknowledged by it, so a feed filtered to open findings never sees it; the work order carries the finding embedded (D-095). Browse is newest-first. Pass ?since=<ISO-8601> for a CMMS sync: rows whose updated_at is at or after it, oldest change first, so a status change re-emits the row. The watermark is inclusive: dedupe on uuid. Filter by status (open|acknowledged|closed) and by asset or point, either by id or by external_id. Walk pages via next_cursor.",
         "tags": [
           "findings"
         ],
@@ -12629,7 +12757,7 @@
             }
           }
         },
-        "description": "acknowledged: a work order was raised in your CMMS; work_order_ref is required. closed: the work is done; work_order_ref and closing_note are optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed). Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it. A Mechbase work order raised from the finding acknowledges it by itself (work_order_number); if that work order is deleted or cancelled and no work_order_ref was given, the finding is open again.",
+        "description": "Prefer POST .../work-orders/{number}/cmms/ on the finding's work order (D-095); this stays for a finding with no work order (Monitor) and for existing syncs. acknowledged: a work order was raised in your CMMS; work_order_ref is required. closed: the work is done; work_order_ref and closing_note are optional. A finding moves open -> acknowledged -> closed (open -> closed is allowed). Re-sending the current status with the same ref is a no-op, so a retried sync is safe; acknowledging again with a new ref replaces it. A Mechbase work order raised from the finding acknowledges it by itself (work_order_number); if that work order is deleted or cancelled and no work_order_ref was given, the finding is open again.",
         "tags": [
           "findings"
         ],
@@ -13136,6 +13264,29 @@
           },
           {
             "in": "query",
+            "name": "source",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "manual",
+                    "finding",
+                    "check",
+                    "request",
+                    "planned"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "asset_id",
             "schema": {
               "anyOf": [
@@ -13193,7 +13344,7 @@
             }
           }
         },
-        "description": "Active (open or in progress) by default, newest first. Pass ?since=<ISO-8601> to pull what changed, oldest change first; the watermark is inclusive, so dedupe on uuid. 404 when the installation does not have work orders on.",
+        "description": "Active (open or in progress) by default, newest first. Pass ?since=<ISO-8601> to pull what changed, oldest change first; the watermark is inclusive, so dedupe on uuid. This is the feed a client's CMMS syncs (D-095): every job, whatever raised it (source), with the finding it came from embedded; report back with POST .../cmms/. Pass status=all for a sync.",
         "tags": [
           "work orders"
         ],
@@ -13705,7 +13856,7 @@
             }
           }
         },
-        "description": "open -> in_progress -> done -> verified; done or verified -> open reopens; open or in_progress -> cancelled calls it off, cancelled -> open reopens. Starting, signing off and cancelling (in_progress, done, cancelled) are our staff's; anyone on the installation may verify or reopen. A work order raised from a failed check follows the check's amendments: amended to a pass, an open one is cancelled; amended back to a fail, it reopens. Re-sending the current status is a no-op. allowed_moves on the work order says what the caller may send.",
+        "description": "open -> in_progress -> done -> verified; done or verified -> open reopens; open or in_progress -> cancelled calls it off, cancelled -> open reopens. Starting, signing off and cancelling (in_progress, done, cancelled) are our staff's; anyone on the installation may verify or reopen. A work order raised from a failed check follows the check's amendments: amended to a pass, an open one is cancelled; amended back to a fail, it reopens. Re-sending the current status is a no-op. allowed_moves on the work order says what the caller may send. With done, outcome says what the work found (optional, asked for).",
         "tags": [
           "work orders"
         ],
@@ -15873,7 +16024,7 @@
             }
           }
         },
-        "description": "The web's alerts page: non-Normal assets worst first, then silent ones.\n``show=silent`` lists every silent asset instead, whatever its status.",
+        "description": "The web's alerts page: live non-Normal assets worst first, then silent\nones, then stale route alerts (``stale``).\n``show=silent`` lists every silent asset instead, whatever its status.",
         "tags": [
           "overview"
         ],
@@ -16589,7 +16740,7 @@
             }
           }
         },
-        "description": "Every task in WBS order with its planned start and end, % done and status, worked out on this request from the tasks, their links, the works calendar and the progress log. A milestone's `end` equals its `start`. The forecast reworks the plan from today: started tasks run at their achieved rate, tasks not started cannot start before today, and the links carry the change on; `slip_days` counts from the baseline when one is set, else from the plan. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "Every task in WBS order with its planned start and end, % done and status, worked out on this request from the tasks, their links, the works calendar and the progress log. A milestone's `end` equals its `start`. The forecast reworks the plan from today: started tasks run at their achieved rate, tasks not started cannot start before today, and the links carry the change on; `slip_days` counts from the baseline when one is set, else from the plan. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -16696,7 +16847,7 @@
             }
           }
         },
-        "description": "Newest first. A minus quantity is a correction; an entry with no quantity marked the task done. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "Newest first. A minus quantity is a correction; an entry with no quantity marked the task done. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -16791,7 +16942,7 @@
             }
           }
         },
-        "description": "Appends to the task's log; nothing is edited or deleted. A count may not take the task below nothing or past its quantity. Repeating a call with the same `uuid` returns the entry it made. A closed project takes no progress (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "Appends to the task's log; nothing is edited or deleted. A count may not take the task below nothing or past its quantity. Repeating a call with the same `uuid` returns the entry it made. A closed project takes no progress (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -16918,7 +17069,7 @@
             }
           }
         },
-        "description": "Pass a client-minted `uuid` to make retries safe. Refused on a closed project (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "Pass a client-minted `uuid` to make retries safe. Refused on a closed project (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17061,7 +17212,7 @@
             }
           }
         },
-        "description": "The rooms against the activities ticked off room by room: one column an activity (its tasks of that name and trade, a floor each or the whole site), one row a room, floor by floor. Tick a room with `POST tasks/{task_uuid}/progress` and its `zone_uuid` (quantity 1, or -1 to untick). `phase` is a phase task's uuid, `floor` a section's `section_id`. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "The rooms against the activities ticked off room by room: one column an activity (its tasks of that name and trade, a floor each or the whole site), one row a room, floor by floor. Tick a room with `POST tasks/{task_uuid}/progress` and its `zone_uuid` (quantity 1, or -1 to untick). `phase` is a phase task's uuid, `floor` a section's `section_id`. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17158,7 +17309,7 @@
             }
           }
         },
-        "description": "Any of the task's fields, each saved as the same cell typed on the sheet (and read the same way), all or none: a refusal (422) says why and changes nothing. `start` and `end` move the bar as a drag on the chart does. Answers the whole schedule, since one change pushes what follows, and an Undo token. A closed project takes no change (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "Any of the task's fields, each saved as the same cell typed on the sheet (and read the same way), all or none: a refusal (422) says why and changes nothing. `start` and `end` move the bar as a drag on the chart does. Answers the whole schedule, since one change pushes what follows, and an Undo token. A closed project takes no change (403). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17263,7 +17414,7 @@
             }
           }
         },
-        "description": "The row goes, with its links, progress and photos, and the rows after it in its phase close up; no confirm: the Undo brings it all back, every number as it was. A phase's tasks stay. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "The row goes, with its links, progress and photos, and the rows after it in its phase close up; no confirm: the Undo brings it all back, every number as it was. A phase's tasks stay. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17350,7 +17501,7 @@
             }
           }
         },
-        "description": "A new row, as one typed on the sheet: right after `after_uuid` (the rows after it in its phase move down a number, as MS Project's Insert), else last in the phase `parent_uuid`, else last on the schedule. One working day long unless `days` says, not before today; a `milestone` has no days. A phase is not added: it comes of the rows put in it. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "A new row, as one typed on the sheet: right after `after_uuid` (the rows after it in its phase move down a number, as MS Project's Insert), else last in the phase `parent_uuid`, else last on the schedule. One working day long unless `days` says, not before today; a `milestone` has no days. A phase is not added: it comes of the rows put in it. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17457,7 +17608,7 @@
             }
           }
         },
-        "description": "MS Project's outline keys: `up` or `down` trades places with the row next to it in its phase (a phase takes its tasks along), `indent` puts it last in the phase above it, `outdent` takes it out of its phase to just after it. The numbers after close up or make room. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "MS Project's outline keys: `up` or `down` trades places with the row next to it in its phase (a phase takes its tasks along), `indent` puts it last in the phase above it, `outdent` takes it out of its phase to just after it. The numbers after close up or make room. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17564,7 +17715,7 @@
             }
           }
         },
-        "description": "The task follows `predecessor_uuid`, beside the links it has: a bar dragged onto another on the chart (finish to start, no lag). A link it has already, a link to itself or one that makes a loop is refused (422). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "The task follows `predecessor_uuid`, beside the links it has: a bar dragged onto another on the chart (finish to start, no lag). A link it has already, a link to itself or one that makes a loop is refused (422). `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17681,7 +17832,7 @@
             }
           }
         },
-        "description": "The one link goes; the task's other links stay. 404 when it does not follow it. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "The one link goes; the task's other links stay. 404 when it does not follow it. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17778,7 +17929,7 @@
             }
           }
         },
-        "description": "Puts back what the change that answered `token` did, as the web's Undo does: the same ten minutes, the same person. 410 when it has expired (or was undone already), 422 when it has changed since. Answers the schedule as it now stands. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed.",
+        "description": "Puts back what the change that answered `token` did, as the web's Undo does: the same ten minutes, the same person, the same project. 410 when it has expired, was undone already or is not this project's; 422 when what it changed has changed since (another change to the row, its links or its progress, or to the outline, for a row put in, moved or deleted): undo the newest first. Answers the schedule as it now stands. `project` is the number of one of the installation's projects (`GET projects` lists them); left out, the open project: the one running, else the last one closed. A refusal (422) says why in `detail`, as text; a body or query that does not fit the schema (a value out of range, a missing field) is refused (422) before that, with `detail` a list of `{loc, msg, type}`.",
         "tags": [
           "build"
         ],
@@ -17787,114 +17938,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BuildUndoIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          },
-          {
-            "SessionAuth": []
-          }
-        ]
-      }
-    },
-    "/api/installations/{installation_id}/attachments/": {
-      "post": {
-        "operationId": "api_registry_router_upload_note_attachment",
-        "summary": "Upload a photo for a note",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "installation_id",
-            "schema": {
-              "title": "Installation Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteAttachmentOut"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NoteAttachmentOut"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Content",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            }
-          }
-        },
-        "description": "Stores one image (JPEG, PNG, HEIC/HEIF or WebP, at most 10 MB) for a note body, as the web composer's uploads are. Put `url` in the body as `<figure class=\"attachment attachment--preview\"><img src=\"URL\"></figure>` and post the note through the comments API; it comes back absolute and signed. `uuid` is client-minted: the same caller resending it gets the stored file back (200). People only: a service token is a 403.",
-        "tags": [
-          "registry"
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "file": {
-                    "format": "binary",
-                    "title": "File",
-                    "type": "string"
-                  },
-                  "uuid": {
-                    "format": "uuid",
-                    "title": "Uuid",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "file",
-                  "uuid"
-                ],
-                "title": "MultiPartBodyParams",
-                "type": "object"
               }
             }
           },
@@ -18938,6 +18981,28 @@
               "type": "string"
             },
             "title": "Body Segments",
+            "type": "array"
+          },
+          "body_segment_info": {
+            "default": [],
+            "description": "Parallel to `body_segments`: a named machine's optional details on its first position (make, model, serial; motor kw, rpm; gearbox ratio, teeth as '19:71, 23:57'; belt driver_d, driven_d in mm; fan blades; pump vanes), `{}` elsewhere. Read-only: kept with its positions when `body_segments` is written.",
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Body Segment Info",
             "type": "array"
           },
           "nameplate": {
@@ -20280,6 +20345,26 @@
           "point_id"
         ],
         "title": "CommentReferenceIn",
+        "type": "object"
+      },
+      "NoteAttachmentOut": {
+        "properties": {
+          "url": {
+            "description": "MEDIA_URL-relative; put it in a note body as <img src>.",
+            "title": "Url",
+            "type": "string"
+          },
+          "name": {
+            "description": "The uploaded file's name.",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "name"
+        ],
+        "title": "NoteAttachmentOut",
         "type": "object"
       },
       "DocumentOut": {
@@ -22057,6 +22142,26 @@
         "title": "ItemResponseOut",
         "type": "object"
       },
+      "ImplausibleReadingOut": {
+        "description": "409 body for a route reading that looks like a keying error (#628).\n``detail`` is the sentence to show the technician.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "code": {
+            "const": "implausible_reading",
+            "default": "implausible_reading",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ImplausibleReadingOut",
+        "type": "object"
+      },
       "ResponseIn": {
         "properties": {
           "route_item_uuid": {
@@ -22073,6 +22178,17 @@
             "default": "",
             "title": "Notes",
             "type": "string"
+          },
+          "confirm_implausible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirm Implausible"
           }
         },
         "required": [
@@ -27895,6 +28011,24 @@
             ],
             "title": "Priority"
           },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "manual",
+                  "finding",
+                  "check",
+                  "request",
+                  "planned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
           "asset_id": {
             "anyOf": [
               {
@@ -27908,6 +28042,67 @@
           }
         },
         "title": "WorkOrderListQuery",
+        "type": "object"
+      },
+      "AlarmOut": {
+        "description": "The asset status change a work order answers.",
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "status": {
+            "description": "The state the asset went to.",
+            "enum": [
+              "elevated",
+              "minor",
+              "major"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "trigger_type": {
+            "default": "",
+            "description": "measurement, inspection, or empty.",
+            "title": "Trigger Type",
+            "type": "string"
+          },
+          "trigger_point_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The point whose reading set it, when a reading did.",
+            "title": "Trigger Point Id"
+          },
+          "trigger_name": {
+            "default": "",
+            "description": "The point's location, or the check's label.",
+            "title": "Trigger Name",
+            "type": "string"
+          },
+          "trigger_reason": {
+            "default": "",
+            "description": "Why the reading alarmed, when the evaluator said so.",
+            "title": "Trigger Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "at",
+          "status"
+        ],
+        "title": "AlarmOut",
         "type": "object"
       },
       "AttachmentOut": {
@@ -28159,7 +28354,8 @@
               "status",
               "linked",
               "check_amended",
-              "deleted"
+              "deleted",
+              "outcome"
             ],
             "title": "Kind",
             "type": "string"
@@ -28203,7 +28399,7 @@
           },
           "note": {
             "default": "",
-            "description": "For linked: the CMMS work order number. For check_amended and a status move the check caused: what changed (answer_changed, reading_corrected, reading_replaced, reading_added, answered, notes_edited, photos_added, photo_removed), or now_passes.",
+            "description": "For linked: the CMMS work order number. For check_amended and a status move the check caused: what changed (answer_changed, reading_corrected, reading_replaced, reading_added, answered, notes_edited, photos_added, photo_removed), or now_passes. For outcome, and a move to done that said one: what the work found.",
             "title": "Note",
             "type": "string"
           },
@@ -28331,6 +28527,17 @@
             ],
             "title": "Finding Uuid"
           },
+          "finding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FindingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When source is finding: the analyst's diagnosis it was raised on (fault, severity, recommended action, spectral evidence, the point and reading). A CMMS reads findings here: the work order is what to sync, the finding is its evidence (D-095)."
+          },
           "item_response_uuid": {
             "anyOf": [
               {
@@ -28342,6 +28549,39 @@
               }
             ],
             "title": "Item Response Uuid"
+          },
+          "alarm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlarmOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The alarm it answers: the asset's last status change, when the asset was not normal as it was raised."
+          },
+          "outcome": {
+            "description": "What the work found, said when it was done; empty when not said. process, sensor and nothing mean no machine fault: with alarm, a false alarm.",
+            "enum": [
+              "",
+              "bearing",
+              "lubrication",
+              "unbalance",
+              "misalignment",
+              "looseness",
+              "belt",
+              "gear",
+              "electrical",
+              "flow",
+              "leak",
+              "other",
+              "process",
+              "sensor",
+              "nothing"
+            ],
+            "title": "Outcome",
+            "type": "string"
           },
           "assignee": {
             "anyOf": [
@@ -28533,6 +28773,7 @@
           "discipline",
           "finding_uuid",
           "item_response_uuid",
+          "outcome",
           "assignee_id",
           "due_on",
           "overdue",
@@ -28781,6 +29022,34 @@
               }
             ],
             "title": "Due On"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bearing",
+                  "lubrication",
+                  "unbalance",
+                  "misalignment",
+                  "looseness",
+                  "belt",
+                  "gear",
+                  "electrical",
+                  "flow",
+                  "leak",
+                  "other",
+                  "process",
+                  "sensor",
+                  "nothing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What done or verified work found, to say or correct it.",
+            "title": "Outcome"
           }
         },
         "title": "WorkOrderPatchIn",
@@ -28798,6 +29067,34 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bearing",
+                  "lubrication",
+                  "unbalance",
+                  "misalignment",
+                  "looseness",
+                  "belt",
+                  "gear",
+                  "electrical",
+                  "flow",
+                  "leak",
+                  "other",
+                  "process",
+                  "sensor",
+                  "nothing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With done: what the work found.",
+            "title": "Outcome"
           }
         },
         "required": [
@@ -31009,6 +31306,11 @@
               }
             ],
             "title": "Alert Since"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
           },
           "engineer_note": {
             "anyOf": [
@@ -33472,10 +33774,12 @@
           "quantity": {
             "anyOf": [
               {
+                "maximum": 9999999999.99,
+                "minimum": -9999999999.99,
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
                 "type": "string"
               },
               {
@@ -33750,6 +34054,7 @@
           "name": {
             "anyOf": [
               {
+                "maxLength": 255,
                 "type": "string"
               },
               {
@@ -33761,6 +34066,7 @@
           "trade": {
             "anyOf": [
               {
+                "maxLength": 60,
                 "type": "string"
               },
               {
@@ -33772,6 +34078,8 @@
           "days": {
             "anyOf": [
               {
+                "maximum": 3650,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -33783,10 +34091,12 @@
           "quantity": {
             "anyOf": [
               {
+                "maximum": 9999999999.99,
+                "minimum": 0.0,
                 "type": "number"
               },
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)",
                 "type": "string"
               },
               {
@@ -33798,6 +34108,7 @@
           "unit": {
             "anyOf": [
               {
+                "maxLength": 20,
                 "type": "string"
               },
               {
@@ -33809,6 +34120,8 @@
           "crew": {
             "anyOf": [
               {
+                "maximum": 999,
+                "minimum": 1,
                 "type": "integer"
               },
               {
@@ -33867,6 +34180,7 @@
           "predecessors": {
             "anyOf": [
               {
+                "maxLength": 1000,
                 "type": "string"
               },
               {
@@ -33907,6 +34221,7 @@
         "description": "A new row: after ``after_uuid`` (in its phase), else last in the phase\n``parent_uuid``, else last on the schedule. One day long unless ``days``\nsays; a milestone has none. Not before today, as a row typed on the sheet.",
         "properties": {
           "name": {
+            "maxLength": 255,
             "title": "Name",
             "type": "string"
           },
@@ -33945,12 +34260,15 @@
           },
           "trade": {
             "default": "",
+            "maxLength": 60,
             "title": "Trade",
             "type": "string"
           },
           "days": {
             "anyOf": [
               {
+                "maximum": 3650,
+                "minimum": 0,
                 "type": "integer"
               },
               {
@@ -34004,6 +34322,8 @@
           },
           "lag_days": {
             "default": 0,
+            "maximum": 3650,
+            "minimum": -3650,
             "title": "Lag Days",
             "type": "integer"
           }
@@ -34017,6 +34337,7 @@
       "BuildUndoIn": {
         "properties": {
           "token": {
+            "maxLength": 100,
             "title": "Token",
             "type": "string"
           }
@@ -34025,26 +34346,6 @@
           "token"
         ],
         "title": "BuildUndoIn",
-        "type": "object"
-      },
-      "NoteAttachmentOut": {
-        "properties": {
-          "url": {
-            "description": "MEDIA_URL-relative; put it in a note body as <img src>.",
-            "title": "Url",
-            "type": "string"
-          },
-          "name": {
-            "description": "The uploaded file's name.",
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url",
-          "name"
-        ],
-        "title": "NoteAttachmentOut",
         "type": "object"
       }
     },
